@@ -29,7 +29,7 @@ import React, { useState, useEffect, useRef } from 'react';
  */
 export default function EyeFollowButton({
   text = 'Contact Us',
-  href = '#lets-talk',
+  href = '/contact',
   onClick,
   buttonColor = 'rgb(0, 0, 0)',
   textColor = 'rgb(255, 255, 255)',

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Calendar,
   Clock,
@@ -16,6 +16,8 @@ import {
   Sparkles
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { clamp, scrollToPin, usePinProgress, useMediaQuery, useShortScreen } from '@/lib/pin';
+import FitBox from './FitBox';
 
 export const PATIENT_SERVICES = [
   {
@@ -229,242 +231,123 @@ export const PATIENT_SERVICES = [
   },
 ];
 
-function clamp(v, min, max) {
-  return Math.min(Math.max(v, min), max);
-}
+const NUM_CARDS = PATIENT_SERVICES.length;
 
 export default function PatientServicesHelix({ onNavigate }) {
+  return useShortScreen() ? <ServicesRow onNavigate={onNavigate} /> : <PinnedHelix onNavigate={onNavigate} />;
+}
+
+function ServicesHeader({ onNavigate }) {
+  return (
+    <div className="relative w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 z-30 flex items-end justify-between gap-3 sm:gap-4">
+      <div>
+        <div className="short:hidden inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200/90 text-hospital-azure text-[11px] sm:text-xs font-black tracking-wider sm:tracking-widest uppercase mb-2 whitespace-nowrap">
+          <Sparkles className="w-3.5 h-3.5 text-hospital-azure" />
+          <span>Integrated Healthcare<span className="hidden sm:inline"> • 3D Helix Passage</span></span>
+        </div>
+        <h2 className="text-2xl sm:text-4xl lg:text-5xl font-black text-hospital-primary tracking-tight">
+          Patient services
+        </h2>
+        <p className="hidden sm:block short:hidden text-slate-500 text-sm mt-1 max-w-lg">
+          Explore our 11 integrated hospital services along the 3D helix. Scroll to move one by one, or click any card to focus.
+        </p>
+      </div>
+      <button
+        onClick={() => onNavigate?.('/patient-services')}
+        className="group shrink-0 inline-flex items-center gap-2 px-4 py-2.5 sm:px-6 sm:py-3 rounded-full border border-slate-300 hover:border-hospital-azure bg-white text-slate-800 hover:text-hospital-azure font-bold text-[11px] sm:text-xs uppercase tracking-wider whitespace-nowrap hover:shadow-md transition-all duration-300 cursor-pointer"
+      >
+        <span>View all 11<span className="hidden sm:inline"> Services</span></span>
+        <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform text-hospital-azure" />
+      </button>
+    </div>
+  );
+}
+
+function ServicesRow({ onNavigate }) {
+  return (
+    <section className="py-12 bg-gradient-to-b from-[#fbfcfe] to-[#eef4fa] border-y border-slate-200/80">
+      <ServicesHeader onNavigate={onNavigate} />
+      <div className="mt-6 px-4 flex gap-4 overflow-x-auto snap-x scroll-px-4 pb-4">
+        {PATIENT_SERVICES.map((service) => (
+          <div key={service.id} className="w-[300px] shrink-0 snap-start rounded-3xl p-6 flex flex-col justify-between bg-white border border-slate-200">
+            <ServiceCardContent service={service} isFront onNavigate={onNavigate} />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function PinnedHelix({ onNavigate }) {
   const trackRef = useRef(null);
   const stageRef = useRef(null);
   const cardRefs = useRef([]);
+  const motion = useRef({ current: 0, target: 0, raf: 0, last: 0 });
   const [activeIndex, setActiveIndex] = useState(0);
-  const [isMobile, setIsMobile] = useState(false);
 
-  const activeIndexRef = useRef(0);
+  const phone = useMediaQuery('(max-width: 639px)');
+  const tablet = useMediaQuery('(max-width: 1023px)');
+  const radius = phone ? 175 : tablet ? 260 : 350;
+  const pitch = phone ? 75 : tablet ? 85 : 90;
+  const angleStep = phone ? 0.66 : tablet ? 0.64 : 0.62;
 
-  // Smooth lerp physics state (Inertia + Speed-based bending)
-  const animStateRef = useRef({
-    currentPos: 0,
-    targetPos: 0,
-    prevPos: 0,
-    velocity: 0,
-  });
-
-  const numCards = PATIENT_SERVICES.length;
-
-  // Responsive Helix geometry dimensions
-  const [dimensions, setDimensions] = useState({
-    radius: 350,
-    verticalPitch: 90,
-    angleStep: 0.62, // ~35.5 degrees per card
-  });
-
-  useEffect(() => {
-    activeIndexRef.current = activeIndex;
-  }, [activeIndex]);
-
-  useEffect(() => {
-    const handleResize = () => {
-      const w = window.innerWidth;
-      setIsMobile(w < 640);
-      if (w < 640) {
-        setDimensions({
-          radius: 175,
-          verticalPitch: 75,
-          angleStep: 0.66,
-        });
-      } else if (w < 1024) {
-        setDimensions({
-          radius: 260,
-          verticalPitch: 85,
-          angleStep: 0.64,
-        });
-      } else {
-        setDimensions({
-          radius: 350,
-          verticalPitch: 90,
-          angleStep: 0.62,
-        });
-      }
-    };
-    handleResize();
-    window.addEventListener('resize', handleResize, { passive: true });
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
-  // Jump smoothly to a specific card index along the scroll track
-  const jumpToCard = useCallback((index) => {
-    if (!trackRef.current) return;
-    const rect = trackRef.current.getBoundingClientRect();
-    const trackTop = rect.top + window.scrollY;
-    const scrollableDist = rect.height - window.innerHeight;
-    const stickyOffset = window.innerWidth >= 640 ? 96 : 80;
-
-    const clampedIdx = clamp(index, 0, numCards - 1);
-    const targetProgress = clampedIdx / (numCards - 1);
-    const targetY = trackTop - stickyOffset + targetProgress * scrollableDist;
-
-    window.scrollTo({
-      top: Math.max(0, targetY),
-      behavior: 'smooth',
-    });
-  }, [numCards]);
-
-  // Main 3D Helix Animation Loop with Framer Passage Inertia & Speed-Based Bending
-  useEffect(() => {
-    let animId = null;
-    let isIntersecting = true;
-    let isLoopRunning = false;
-
-    const startLoop = () => {
-      if (!isLoopRunning && isIntersecting) {
-        isLoopRunning = true;
-        cancelAnimationFrame(animId);
-        animId = requestAnimationFrame(renderLoop);
-      }
-    };
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        isIntersecting = entry.isIntersecting;
-        if (isIntersecting) {
-          updateScrollTarget();
-          startLoop();
-        } else {
-          isLoopRunning = false;
-          cancelAnimationFrame(animId);
-        }
-      },
-      { threshold: 0.01, rootMargin: '300px 0px 300px 0px' }
-    );
-
-    if (trackRef.current) {
-      observer.observe(trackRef.current);
-    }
-
-    const updateScrollTarget = () => {
-      if (!isIntersecting || !trackRef.current) return;
-      const rect = trackRef.current.getBoundingClientRect();
-      const windowHeight = window.innerHeight;
-      const trackHeight = rect.height;
-      const scrollableDist = trackHeight - windowHeight;
-      if (scrollableDist <= 0) return;
-
-      const stickyOffset = window.innerWidth >= 640 ? 96 : 80;
-      const currentScroll = stickyOffset - rect.top;
-      const rawProgress = currentScroll / scrollableDist;
-      const p = clamp(rawProgress, 0, 1);
-
-      // Set target camera position along the helix: 0 to (numCards - 1)
-      animStateRef.current.targetPos = p * (numCards - 1);
-      startLoop();
-    };
-
-    const renderLoop = () => {
-      if (!isIntersecting) {
-        isLoopRunning = false;
+  const place = (position, speedBend) => {
+    setActiveIndex(clamp(Math.round(position), 0, NUM_CARDS - 1));
+    cardRefs.current.forEach((el, i) => {
+      const offset = i - position;
+      const distance = Math.abs(offset);
+      if (distance > 3.2) {
+        el.style.visibility = 'hidden';
         return;
       }
+      const angle = offset * angleStep;
+      const x = radius * Math.sin(angle);
+      const z = radius * (Math.cos(angle) - 1);
+      const rotateY = -(angle * (180 / Math.PI) * 0.6);
+      const rotateX = -offset * 2.5 + speedBend;
+      const scale = clamp(1.06 - distance * 0.11, 0.72, 1.06);
+      el.style.visibility = 'visible';
+      el.style.transform = `translate3d(${x.toFixed(1)}px, ${(offset * pitch).toFixed(1)}px, ${z.toFixed(1)}px) rotateY(${rotateY.toFixed(1)}deg) rotateX(${rotateX.toFixed(1)}deg) rotateZ(${(Math.sin(angle) * 3).toFixed(1)}deg) scale(${scale.toFixed(3)})`;
+      el.style.opacity = clamp(1 - distance * 0.28, 0.14, 1).toFixed(3);
+      el.style.zIndex = Math.round(100 + z * 0.15);
+    });
+  };
+  const placeRef = useRef(place);
+  placeRef.current = place;
 
-      const state = animStateRef.current;
-      
-      // Silky smooth lerp interpolation (Inertia physics)
-      const diff = state.targetPos - state.currentPos;
-      
-      // Stop loop when settled to save 100% CPU/GPU cycles
-      if (Math.abs(diff) < 0.0008) {
-        state.currentPos = state.targetPos;
-        state.velocity = 0;
-        isLoopRunning = false;
-      } else {
-        state.currentPos += diff * 0.14;
-      }
+  // The helix eases after the scroll, bending a little with speed; the loop sleeps once it has caught up
+  const tick = (now) => {
+    const m = motion.current;
+    const dt = Math.min(50, now - m.last);
+    m.last = now;
+    const step = (m.target - m.current) * (1 - Math.exp(-dt / 90));
+    const settled = Math.abs(m.target - m.current) < 0.001;
+    m.current = settled ? m.target : m.current + step;
+    placeRef.current(m.current, settled || !dt ? 0 : clamp(((step * 16.7) / dt) * 40, -12, 12));
+    m.raf = settled ? 0 : requestAnimationFrame(tick);
+  };
 
-      // Calculate real-time scrolling velocity for speed-based bending
-      state.velocity = state.currentPos - state.prevPos;
-      state.prevPos = state.currentPos;
+  usePinProgress(trackRef, stageRef, (p) => {
+    const m = motion.current;
+    m.target = p * (NUM_CARDS - 1);
+    if (!m.raf) {
+      m.last = performance.now();
+      m.raf = requestAnimationFrame(tick);
+    }
+  });
 
-      const currentPos = state.currentPos;
-      const speedBend = clamp(state.velocity * 40, -12, 12);
-
-      const activeIdx = clamp(Math.round(currentPos), 0, numCards - 1);
-      setActiveIndex((prev) => (prev !== activeIdx ? activeIdx : prev));
-
-      const { radius, verticalPitch, angleStep } = dimensions;
-
-      // Position every card along the 3D Helix curve
-      for (let i = 0; i < numCards; i++) {
-        const el = cardRefs.current[i];
-        if (!el) continue;
-
-        // Relative position from virtual camera
-        const relPos = i - currentPos;
-        const absRel = Math.abs(relPos);
-        const isFar = absRel > 3.2;
-
-        if (isFar) {
-          if (el.style.visibility !== 'hidden') {
-            el.style.visibility = 'hidden';
-            el.style.opacity = '0';
-          }
-          continue;
-        }
-
-        const angle = relPos * angleStep;
-
-        // True 3D Helix Cylindrical Coordinates
-        const x = radius * Math.sin(angle);
-        const z = radius * (Math.cos(angle) - 1);
-        const y = relPos * verticalPitch;
-
-        const rotY = -(angle * (180 / Math.PI) * 0.60);
-        const rotX = -relPos * 2.5 + speedBend;
-        const rotZ = Math.sin(angle) * 3.0;
-
-        const scale = clamp(1.06 - absRel * 0.11, 0.72, 1.06);
-        const opacity = clamp(1.0 - absRel * 0.28, 0.14, 1.0);
-        const zIndex = Math.round(100 + z * 0.15);
-        const isFront = absRel < 0.45;
-
-        el.style.visibility = 'visible';
-        el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) rotateY(${rotY.toFixed(1)}deg) rotateX(${rotX.toFixed(1)}deg) rotateZ(${rotZ.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
-        el.style.opacity = opacity.toFixed(3);
-        el.style.zIndex = zIndex;
-
-        // Light Theme Depth Shadow, Border & Crisp/Blur Focus - ONLY updated on state transition!
-        if (el._wasFront !== isFront) {
-          el._wasFront = isFront;
-          if (isFront) {
-            el.style.boxShadow = `0 24px 50px -10px ${PATIENT_SERVICES[i].glowColor}, 0 10px 24px -6px rgba(15, 23, 42, 0.12)`;
-            el.style.borderColor = PATIENT_SERVICES[i].accent;
-            el.style.borderWidth = '2px';
-            el.style.filter = 'none';
-          } else {
-            el.style.boxShadow = '0 12px 30px -8px rgba(15, 23, 42, 0.08), 0 4px 12px -2px rgba(15, 23, 42, 0.04)';
-            el.style.borderColor = 'rgba(226, 232, 240, 0.9)';
-            el.style.borderWidth = '1px';
-            el.style.filter = 'blur(2.5px)';
-          }
-        }
-      }
-
-      if (isLoopRunning) {
-        animId = requestAnimationFrame(renderLoop);
-      }
-    };
-
-    window.addEventListener('scroll', updateScrollTarget, { passive: true });
-    window.addEventListener('resize', updateScrollTarget, { passive: true });
-    updateScrollTarget();
-    startLoop();
-
+  useEffect(() => {
+    placeRef.current(motion.current.current, 0);
+  }, [radius]);
+  useEffect(() => {
+    const m = motion.current;
     return () => {
-      cancelAnimationFrame(animId);
-      observer.disconnect();
-      window.removeEventListener('scroll', updateScrollTarget);
-      window.removeEventListener('resize', updateScrollTarget);
+      cancelAnimationFrame(m.raf);
+      m.raf = 0;
     };
-  }, [dimensions, numCards]);
+  }, []);
+
+  const jumpToCard = (index) => scrollToPin(trackRef.current, stageRef.current, index / (NUM_CARDS - 1));
 
   return (
     <div
@@ -475,52 +358,28 @@ export default function PatientServicesHelix({ onNavigate }) {
       {/* Pinned Sticky Stage under Navigation - LIGHT THEME */}
       <div
         ref={stageRef}
-        className="sticky top-20 sm:top-24 h-[calc(100vh-80px)] sm:h-[calc(100vh-96px)] flex flex-col justify-between items-center pt-2 sm:pt-4 pb-6 overflow-hidden select-none bg-gradient-to-b from-[#fbfcfe] via-[#f6f9fd] to-[#eef4fa] border-y border-slate-200/80"
+        className="pin-stage flex flex-col items-center pt-3 sm:pt-4 overflow-hidden select-none bg-gradient-to-b from-[#fbfcfe] via-[#f6f9fd] to-[#eef4fa] border-y border-slate-200/80"
       >
         
         {/* Soft Ambient Light Theme Orbs & Contours */}
-        <div className="absolute top-1/4 -left-28 w-96 h-96 bg-blue-100/50 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-1/4 -right-28 w-96 h-96 bg-rose-100/40 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute top-1/4 -left-28 w-96 h-96 text-blue-100/50 glow pointer-events-none" />
+        <div className="absolute bottom-1/4 -right-28 w-96 h-96 text-rose-100/40 glow pointer-events-none" />
         <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_50%_45%,rgba(2,132,199,0.06)_0%,transparent_65%)]" />
 
         {/* Polished Glass/Marble Floor Reflection Fade (Light Theme) */}
         <div className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-slate-100/90 via-slate-50/50 to-transparent pointer-events-none z-20 border-b border-slate-200/60" />
 
-        {/* Section Header */}
-        <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 z-30 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div>
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200/90 text-hospital-azure text-xs font-black tracking-widest uppercase mb-2 shadow-2xs">
-              <Sparkles className="w-3.5 h-3.5 text-hospital-azure animate-pulse" />
-              <span>Tertiary Integrated Healthcare • 3D Helix Passage</span>
-            </div>
-            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-hospital-primary tracking-tight">
-              Patient services
-            </h2>
-            <p className="text-slate-500 text-xs sm:text-sm mt-1 max-w-lg">
-              Explore our 11 integrated hospital services along the 3D helix. Scroll to move one by one, or click any card to focus.
-            </p>
-          </div>
-
-          {/* Action Button - (No sliding number, only clean View All button) */}
-          <div className="self-start sm:self-auto">
-            <button
-              onClick={() => onNavigate?.('/patient-services')}
-              className="group inline-flex items-center gap-2 px-6 py-3 rounded-full border border-slate-300 hover:border-hospital-azure bg-white text-slate-800 hover:text-hospital-azure font-bold text-xs uppercase tracking-wider shadow-xs hover:shadow-md transition-all duration-300 cursor-pointer"
-            >
-              <span>View all 11 Services</span>
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform text-hospital-azure" />
-            </button>
-          </div>
-        </div>
+        <ServicesHeader onNavigate={onNavigate} />
 
         {/* =============================================================
             3D HELIX GALLERY CONTAINER (Passage by Alfredo Moscoso Style)
             Cards wind gracefully along the 3D corkscrew spiral
             ============================================================= */}
+        <FitBox>
         <div
-          className="relative w-full max-w-6xl mx-auto flex-1 flex items-center justify-center pt-2 sm:pt-4"
+          className="relative w-full max-w-6xl mx-auto h-[430px] sm:h-[510px] flex items-center justify-center"
           style={{
-            perspective: isMobile ? '850px' : '1150px',
+            perspective: phone ? '850px' : '1150px',
             transformStyle: 'preserve-3d',
           }}
         >
@@ -530,7 +389,6 @@ export default function PatientServicesHelix({ onNavigate }) {
             style={{ transformStyle: 'preserve-3d' }}
           >
             {PATIENT_SERVICES.map((service, index) => {
-              const Icon = service.icon;
               const isFront = activeIndex === index;
 
               return (
@@ -545,21 +403,41 @@ export default function PatientServicesHelix({ onNavigate }) {
                     }
                   }}
                   style={{
-                    width: isMobile ? '260px' : '320px',
-                    height: isMobile ? '340px' : '385px',
-                    marginLeft: isMobile ? '-130px' : '-160px',
-                    marginTop: isMobile ? '-170px' : '-192px',
-                    transformStyle: 'preserve-3d',
+                    width: phone ? '260px' : '320px',
+                    height: phone ? '340px' : '385px',
+                    marginLeft: phone ? '-130px' : '-160px',
+                    marginTop: phone ? '-170px' : '-192px',
                     willChange: 'transform, opacity',
                     cursor: isFront ? 'default' : 'pointer',
-                    backgroundColor: '#ffffff',
+                    borderColor: isFront ? service.accent : undefined,
+                    boxShadow: isFront
+                      ? `0 0 0 4px rgba(59, 130, 246, 0.15), 0 24px 50px -10px ${service.glowColor}, 0 10px 24px -6px rgba(15, 23, 42, 0.12)`
+                      : '0 12px 30px -8px rgba(15, 23, 42, 0.08), 0 4px 12px -2px rgba(15, 23, 42, 0.04)',
                   }}
                   className={cn(
-                    'absolute top-0 left-0 rounded-3xl p-6 sm:p-7 flex flex-col justify-between select-none border transition-all duration-300',
-                    'text-slate-800',
-                    isFront ? 'ring-4 ring-blue-500/15' : 'hover:border-slate-300'
+                    'absolute top-0 left-0 rounded-3xl p-6 sm:p-7 flex flex-col justify-between border-2 border-slate-200/90 bg-white text-slate-800',
+                    'transition-[box-shadow,border-color] duration-300',
+                    !isFront && 'sm:blur-[2px]'
                   )}
                 >
+                  <ServiceCardContent service={service} isFront={isFront} onNavigate={onNavigate} />
+                </div>
+              );
+            })}
+          </div>
+        </div>
+        </FitBox>
+
+      </div>
+    </div>
+  );
+}
+
+function ServiceCardContent({ service, isFront, onNavigate }) {
+  const Icon = service.icon;
+
+  return (
+    <>
                   {/* Card Top Meta */}
                   <div>
                     <div className="flex items-center justify-between mb-4">
@@ -599,11 +477,11 @@ export default function PatientServicesHelix({ onNavigate }) {
                     {/* Description - ONLY shown on active front card */}
                     <div
                       className={cn(
-                        "overflow-hidden transition-all duration-300",
-                        isFront ? "opacity-100 max-h-28 mt-2" : "opacity-0 max-h-0 mt-0 pointer-events-none"
+                        "overflow-hidden transition-opacity duration-300",
+                        isFront ? "opacity-100 mt-2" : "opacity-0 max-h-0 pointer-events-none"
                       )}
                     >
-                      <p className="text-slate-600 text-xs sm:text-[13px] leading-relaxed line-clamp-3 sm:line-clamp-4">
+                      <p className="text-slate-600 text-xs sm:text-[13px] leading-relaxed line-clamp-5">
                         {service.desc}
                       </p>
                     </div>
@@ -631,13 +509,6 @@ export default function PatientServicesHelix({ onNavigate }) {
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-      </div>
-    </div>
+    </>
   );
 }

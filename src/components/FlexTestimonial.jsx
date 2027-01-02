@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Star, ChevronRight, ChevronDown, CheckCircle2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { scrollToPin, usePinProgress, useShortScreen } from '@/lib/pin';
+import FitBox from './FitBox';
 
 export const PATIENT_TESTIMONIALS = [
   {
@@ -148,7 +150,7 @@ function CharacterHead({ color = '#2563eb', glanceDirection }) {
 
   return (
     <div
-      className="absolute -top-[56px] left-1/2 -translate-x-1/2 z-1 pointer-events-none select-none transition-transform duration-300 animate-floatSlow"
+      className="absolute -top-[56px] left-1/2 pointer-events-none select-none animate-floatSlow"
       style={{ transformOrigin: 'bottom center' }}
     >
       <div className="relative w-[112px] h-[75px] flex items-center justify-center">
@@ -190,13 +192,55 @@ function CharacterHead({ color = '#2563eb', glanceDirection }) {
  * - Each full viewport scroll (~100vh) smoothly shuffles exactly 1 card
  * - Cards shuffle sequentially 1 -> 2 -> 3 -> 4 -> 5 until all complete!
  */
-export default function FlexTestimonial({ testimonials = PATIENT_TESTIMONIALS }) {
+export default function FlexTestimonial(props) {
+  return useShortScreen() ? <ReviewRow {...props} /> : <PinnedReviews {...props} />;
+}
+
+const reviewCardStyle = {
+  background: 'radial-gradient(135% 100% at 10% 10%, #ffffff 0%, #f6faff 100%)',
+  border: '1.5px solid rgba(226, 232, 240, 0.95)',
+  boxShadow: '0 24px 50px -10px rgba(15, 23, 42, 0.10), 0 10px 20px -5px rgba(15, 23, 42, 0.04)',
+  color: '#16283d',
+};
+
+function ReviewsHeader() {
+  return (
+    <div className="text-center max-w-2xl mx-auto px-4 shrink-0">
+      <div className="short:hidden inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] sm:text-xs font-black tracking-wider sm:tracking-widest uppercase mb-2 whitespace-nowrap">
+        <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+        <span>Verified Patient Stories<span className="hidden sm:inline"> • Google 5.0 Rated</span></span>
+      </div>
+      <h2 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-black text-hospital-primary tracking-tight">
+        What our patients say
+      </h2>
+      <p className="hidden sm:block short:hidden text-slate-500 text-sm mt-2 leading-relaxed max-w-lg mx-auto">
+        Heartfelt feedback from mothers, neonate parents, and families who trusted ABC Hospital with their life-defining moments.
+      </p>
+    </div>
+  );
+}
+
+function ReviewRow({ testimonials = PATIENT_TESTIMONIALS }) {
+  return (
+    <section id="patient-testimonials-section" className="py-12 border-y border-slate-200/70">
+      <ReviewsHeader />
+      <div className="mt-6 px-4 flex gap-4 overflow-x-auto snap-x scroll-px-4 pb-4">
+        {testimonials.map((item) => (
+          <div key={item.id} style={{ ...reviewCardStyle, boxShadow: 'none' }} className="w-[380px] shrink-0 snap-start rounded-[26px] p-6 flex flex-col justify-between">
+            <ReviewContent item={item} />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function PinnedReviews({ testimonials = PATIENT_TESTIMONIALS }) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [glanceDirection, setGlanceDirection] = useState(null);
 
   const trackRef = useRef(null);
   const stageRef = useRef(null);
-  const activeIndexRef = useRef(0);
   const lastActiveIndexRef = useRef(0);
   const numItems = testimonials.length;
 
@@ -215,98 +259,9 @@ export default function FlexTestimonial({ testimonials = PATIENT_TESTIMONIALS })
     }
   }, [activeIndex]);
 
-  // Jump smoothly to a specific card along the scroll track
-  const jumpToCard = useCallback((index) => {
-    const nextIdx = Math.min(Math.max(index, 0), numItems - 1);
-    setActiveIndex(nextIdx);
-    activeIndexRef.current = nextIdx;
-
-    if (!trackRef.current) return;
-    const rect = trackRef.current.getBoundingClientRect();
-    const trackTop = rect.top + window.scrollY;
-    const scrollableDist = rect.height - window.innerHeight;
-    const stickyOffset = window.innerWidth >= 640 ? 96 : 80;
-
-    const targetFraction = nextIdx / (numItems - 1);
-    const targetY = trackTop - stickyOffset + targetFraction * scrollableDist;
-
-    window.scrollTo({
-      top: Math.round(targetY),
-      behavior: 'smooth',
-    });
-  }, [numItems]);
-
-  // Ultra-Smooth 100% Native Scroll-Driven Tracking
-  // Runs entirely with passive scroll & requestAnimationFrame - ZERO lag or hanging
-  useEffect(() => {
-    let animId;
-    let isIntersecting = true;
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        isIntersecting = entry.isIntersecting;
-      },
-      { threshold: 0.01, rootMargin: '300px 0px 300px 0px' }
-    );
-
-    if (trackRef.current) {
-      observer.observe(trackRef.current);
-    }
-
-    const updateActiveCardFromScroll = () => {
-      if (!isIntersecting || !trackRef.current) return;
-
-      const rect = trackRef.current.getBoundingClientRect();
-      const windowHeight = window.innerHeight;
-      const trackHeight = rect.height;
-      const scrollableDist = trackHeight - windowHeight;
-      if (scrollableDist <= 0) return;
-
-      const stickyOffset = window.innerWidth >= 640 ? 96 : 80;
-      const currentScroll = stickyOffset - rect.top;
-      const rawProgress = currentScroll / scrollableDist;
-      const p = Math.min(Math.max(rawProgress, 0), 1);
-
-      // Each full scroll distance (~105vh) advances exactly 1 card:
-      // Zone 0: [0.00, 0.20) -> Card 1
-      // Zone 1: [0.20, 0.40) -> Card 2
-      // Zone 2: [0.40, 0.60) -> Card 3
-      // Zone 3: [0.60, 0.80) -> Card 4
-      // Zone 4: [0.80, 1.00] -> Card 5 (All 5 complete)
-      const step = 1 / numItems;
-      const newIdx = Math.min(Math.floor(p / step), numItems - 1);
-
-      if (newIdx !== activeIndexRef.current) {
-        activeIndexRef.current = newIdx;
-        setActiveIndex(newIdx);
-      }
-    };
-
-    const handleScroll = () => {
-      cancelAnimationFrame(animId);
-      animId = requestAnimationFrame(updateActiveCardFromScroll);
-    };
-
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    window.addEventListener('resize', handleScroll, { passive: true });
-    updateActiveCardFromScroll();
-
-    return () => {
-      cancelAnimationFrame(animId);
-      observer.disconnect();
-      window.removeEventListener('scroll', handleScroll);
-      window.removeEventListener('resize', handleScroll);
-    };
-  }, [numItems]);
-
-  const cardGlassStyle = {
-    background: 'radial-gradient(135% 100% at 10% 10%, rgba(255, 255, 255, 0.98) 0%, rgba(246, 250, 255, 0.94) 100%)',
-    backdropFilter: 'blur(28px) saturate(190%)',
-    WebkitBackdropFilter: 'blur(28px) saturate(190%)',
-    border: '1.5px solid rgba(226, 232, 240, 0.95)',
-    boxShadow: '0 24px 50px -10px rgba(15, 23, 42, 0.10), 0 10px 20px -5px rgba(15, 23, 42, 0.04), inset 0 1px 1px rgba(255, 255, 255, 0.9)',
-    color: '#16283d',
-  };
+  // Each fifth of the scroll brings the next review to the front
+  usePinProgress(trackRef, stageRef, (p) => setActiveIndex(Math.min(Math.floor(p * numItems), numItems - 1)));
+  const jumpToCard = (index) => scrollToPin(trackRef.current, stageRef.current, (index + 0.5) / numItems);
 
   return (
     <section
@@ -318,32 +273,23 @@ export default function FlexTestimonial({ testimonials = PATIENT_TESTIMONIALS })
       {/* Pinned Sticky Stage under Navigation */}
       <div
         ref={stageRef}
-        className="sticky top-20 sm:top-24 h-[calc(100vh-80px)] sm:h-[calc(100vh-96px)] flex flex-col justify-between items-center py-6 sm:py-8 overflow-hidden select-none bg-gradient-to-b from-slate-50/80 via-white to-slate-50/80 border-y border-slate-200/70"
+        className="pin-stage flex flex-col items-center gap-2 sm:gap-4 pt-4 sm:pt-8 overflow-hidden select-none bg-gradient-to-b from-slate-50/80 via-white to-slate-50/80 border-y border-slate-200/70"
       >
         {/* Soft Ambient Depth Accents */}
-        <div className="absolute top-1/4 -left-32 w-80 h-80 bg-blue-100/35 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-1/4 -right-32 w-80 h-80 bg-rose-100/25 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute top-1/4 -left-32 w-80 h-80 text-blue-100/35 glow pointer-events-none" />
+        <div className="absolute bottom-1/4 -right-32 w-80 h-80 text-rose-100/25 glow pointer-events-none" />
 
         {/* -----------------------------------------------------------------
             1. SECTION HEADER (Pinned at the top of the stage)
             ----------------------------------------------------------------- */}
-        <div className="text-center max-w-2xl mx-auto px-4 shrink-0 z-20">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-black tracking-widest uppercase mb-2 shadow-2xs font-sans">
-            <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
-            <span>Verified Patient Stories • Google 5.0 Rated</span>
-          </div>
-          <h2 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-black text-hospital-primary tracking-tight font-sans">
-            What our patients say
-          </h2>
-          <p className="text-slate-500 text-xs sm:text-sm mt-2 leading-relaxed max-w-lg mx-auto font-sans hidden sm:block">
-            Heartfelt feedback from mothers, neonate parents, and families who trusted ABC Hospital with their life-defining moments.
-          </p>
-        </div>
+        <ReviewsHeader />
 
         {/* -----------------------------------------------------------------
             2. THE 3D STACKED TESTIMONIAL CARDS WITH PEEKING CHARACTER
             ----------------------------------------------------------------- */}
-        <div className="relative w-full max-w-[430px] sm:max-w-[480px] md:max-w-[520px] h-[240px] sm:h-[255px] flex justify-center px-4 my-auto">
+        <FitBox>
+        <div className="pt-[62px] pb-12">
+        <div className="relative w-full max-w-[430px] sm:max-w-[480px] md:max-w-[520px] h-[250px] sm:h-[255px] flex justify-center px-4 mx-auto">
           
           {/* Peeking Character Head (with Direct-DOM Cursor-Tracking Eyes) */}
           <CharacterHead
@@ -400,9 +346,9 @@ export default function FlexTestimonial({ testimonials = PATIENT_TESTIMONIALS })
               return (
                 <div
                   key={item.id}
-                  onClick={() => isCurrent && jumpToCard((activeIndex + 1) % numItems)}
+                  onClick={() => isCurrent && jumpToCard(Math.min(activeIndex + 1, numItems - 1))}
                   style={{
-                    ...cardGlassStyle,
+                    ...reviewCardStyle,
                     transform: transformStyle,
                     opacity: opacityStyle,
                     zIndex,
@@ -415,12 +361,87 @@ export default function FlexTestimonial({ testimonials = PATIENT_TESTIMONIALS })
                   )}
                   title={isCurrent ? 'Click or scroll to shuffle to next review' : undefined}
                 >
+                  <ReviewContent item={item} />
+                </div>
+              );
+            })}
+          </div>
+
+        </div>
+        </div>
+        </FitBox>
+
+        {/* -----------------------------------------------------------------
+            3. MINIMALIST PROGRESS INDICATOR & STEP PILLS
+            ----------------------------------------------------------------- */}
+        <div className="flex flex-col items-center gap-2.5 px-4 shrink-0 z-20">
+          
+          {/* Step Counter & Pill Track */}
+          <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white border border-slate-200/80 shadow-xs">
+            <span className="font-mono text-xs font-black text-hospital-primary">
+              0{activeIndex + 1}
+            </span>
+            <span className="text-slate-300 text-xs">/</span>
+            <span className="font-mono text-xs font-semibold text-slate-400">
+              0{numItems}
+            </span>
+
+            <div className="w-[1px] h-3.5 bg-slate-200 mx-1" />
+
+            {/* Interactive Progress Pills */}
+            <div className="flex items-center gap-1.5">
+              {testimonials.map((_, i) => (
+                <button
+                  key={i}
+                  onClick={() => jumpToCard(i)}
+                  className={cn(
+                    'relative h-2 rounded-full transition-all duration-300 cursor-pointer before:absolute before:-inset-x-1 before:-inset-y-4',
+                    activeIndex === i
+                      ? 'w-7 bg-hospital-azure shadow-2xs'
+                      : i < activeIndex
+                      ? 'w-2.5 bg-blue-300 hover:bg-hospital-azure'
+                      : 'w-2.5 bg-slate-200 hover:bg-slate-300'
+                  )}
+                  aria-label={`View review ${i + 1}`}
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* Dynamic Scroll Hint */}
+          <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500 tracking-wide">
+            {activeIndex < numItems - 1 ? (
+              <>
+                <span>Scroll to shuffle next story</span>
+                <ChevronDown className="w-3.5 h-3.5 animate-bounce text-hospital-azure" />
+              </>
+            ) : (
+              <span className="text-emerald-600 font-bold flex items-center gap-1">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                All 5 reviews complete • Keep scrolling for Health Library ↓
+              </span>
+            )}
+          </div>
+
+        </div>
+
+      </div>
+    </section>
+  );
+}
+
+function ReviewContent({ item }) {
+  return (
+    <>
                   {/* Card Top: Author, Avatar & Star Rating */}
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
                       <img
                         src={item.avatar}
-                        alt={item.name}
+                        alt=""
+                        width="44"
+                        height="44"
+                        loading="lazy"
                         className="w-10 h-10 sm:w-11 sm:h-11 rounded-full object-cover shrink-0 border-2 border-white/80 shadow-xs"
                       />
                       <div className="min-w-0 overflow-hidden">
@@ -441,7 +462,7 @@ export default function FlexTestimonial({ testimonials = PATIENT_TESTIMONIALS })
                   </div>
 
                   {/* Card Body: Quote */}
-                  <p className="text-slate-700 text-xs sm:text-sm leading-relaxed font-medium line-clamp-3 my-2 font-sans">
+                  <p className="text-slate-700 text-xs sm:text-sm leading-relaxed font-medium line-clamp-5 sm:line-clamp-4 my-2 font-sans">
                     “{item.quote}”
                   </p>
 
@@ -450,75 +471,8 @@ export default function FlexTestimonial({ testimonials = PATIENT_TESTIMONIALS })
                     <span className="text-[10px] sm:text-[11px] font-black uppercase tracking-wider text-hospital-azure bg-blue-50/90 border border-blue-100 px-2.5 py-0.5 rounded-full font-sans">
                       {item.tag}
                     </span>
-
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-400 hover:text-hospital-primary transition-colors">
-                      <span>Click or scroll to shuffle</span>
-                      <ChevronRight className="w-3 h-3" />
-                    </span>
                   </div>
 
-                </div>
-              );
-            })}
-          </div>
-
-        </div>
-
-        {/* -----------------------------------------------------------------
-            3. MINIMALIST PROGRESS INDICATOR & STEP PILLS
-            ----------------------------------------------------------------- */}
-        <div className="flex flex-col items-center gap-2.5 px-4 shrink-0 z-20">
-          
-          {/* Step Counter & Pill Track */}
-          <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/90 backdrop-blur-md border border-slate-200/80 shadow-xs">
-            <span className="font-mono text-xs font-black text-hospital-primary">
-              0{activeIndex + 1}
-            </span>
-            <span className="text-slate-300 text-xs">/</span>
-            <span className="font-mono text-xs font-semibold text-slate-400">
-              0{numItems}
-            </span>
-
-            <div className="w-[1px] h-3.5 bg-slate-200 mx-1" />
-
-            {/* Interactive Progress Pills */}
-            <div className="flex items-center gap-1.5">
-              {testimonials.map((_, i) => (
-                <button
-                  key={i}
-                  onClick={() => jumpToCard(i)}
-                  className={cn(
-                    'h-2 rounded-full transition-all duration-300 cursor-pointer',
-                    activeIndex === i
-                      ? 'w-7 bg-hospital-azure shadow-2xs'
-                      : i < activeIndex
-                      ? 'w-2.5 bg-blue-300 hover:bg-hospital-azure'
-                      : 'w-2.5 bg-slate-200 hover:bg-slate-300'
-                  )}
-                  title={`View review 0${i + 1}`}
-                />
-              ))}
-            </div>
-          </div>
-
-          {/* Dynamic Scroll Hint */}
-          <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-400 tracking-wide">
-            {activeIndex < numItems - 1 ? (
-              <>
-                <span>Scroll to shuffle next story</span>
-                <ChevronDown className="w-3.5 h-3.5 animate-bounce text-hospital-azure" />
-              </>
-            ) : (
-              <span className="text-emerald-600 font-bold flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                All 5 reviews complete • Keep scrolling for Health Library ↓
-              </span>
-            )}
-          </div>
-
-        </div>
-
-      </div>
-    </section>
+    </>
   );
 }

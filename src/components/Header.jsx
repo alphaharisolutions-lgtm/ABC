@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useNavigation } from '../context/NavigationContext';
 import LiquidPillNavbar from './LiquidPillNavbar';
+import { useMediaQuery } from '../lib/pin';
 
 export default function Header() {
   const { currentPath, navigate } = useNavigation();
@@ -32,6 +33,8 @@ export default function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [mobileDropdownOpen, setMobileDropdownOpen] = useState(false);
+
+  const narrowDesktop = useMediaQuery('(max-width: 1199px)');
 
   const timeoutRef = useRef(null);
   const dropdownRef = useRef(null);
@@ -55,10 +58,21 @@ export default function Header() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  // The page behind the open mobile menu stays put
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [mobileMenuOpen]);
+
   // Close dropdown on outside click or escape
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') setDropdownOpen(false);
+      if (e.key !== 'Escape') return;
+      setDropdownOpen(false);
+      setMobileMenuOpen(false);
     };
     const handleClickOutside = (e) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
@@ -98,9 +112,9 @@ export default function Header() {
         - When scrolled (isScrolled): Fades in clean frosted white background with subtle shadow & border.
       */}
       <header
-        className={`sticky top-0 z-50 w-full transition-all duration-300 ease-in-out ${
+        className={`sticky top-0 z-50 w-full transition-colors duration-300 ease-in-out ${
           isScrolled
-            ? 'bg-white/95 backdrop-blur-md shadow-sm border-b border-slate-200/80 py-2.5 sm:py-3'
+            ? 'bg-white/95 shadow-sm border-b border-slate-200/80 py-2.5 sm:py-3'
             : 'bg-transparent border-b border-transparent shadow-none py-3.5 sm:py-4'
         }`}
       >
@@ -141,8 +155,8 @@ export default function Header() {
                   setDropdownOpen(false);
                 }, 220);
               }}
-              itemPadding="7px 14px 7px 14px"
-              font={{ fontSize: 13.5, fontWeight: 550, letterSpacing: '-0.01em' }}
+              itemPadding={narrowDesktop ? '7px 9px 7px 9px' : '7px 14px 7px 14px'}
+              font={{ fontSize: narrowDesktop ? 13 : 13.5, fontWeight: 550, letterSpacing: '-0.01em' }}
             />
 
             {/* Mega Menu Dropdown for Centres */}
@@ -503,7 +517,7 @@ export default function Header() {
           <div className="hidden lg:flex items-center gap-3">
             <button
               onClick={() => handleNavClick('/contact')}
-              className="group inline-flex items-center gap-3 pl-5 pr-1.5 py-1.5 rounded-full font-bold text-sm text-[#841347] bg-[#ffd6e8] hover:bg-[#ffc0db] border border-pink-200/80 shadow-sm hover:shadow-md transition-all duration-300 transform hover:scale-[1.02] cursor-pointer select-none"
+              className="group inline-flex items-center gap-3 pl-5 pr-1.5 py-1.5 rounded-full font-bold text-sm whitespace-nowrap text-[#841347] bg-[#ffd6e8] hover:bg-[#ffc0db] border border-pink-200/80 shadow-sm hover:shadow-md transition-all duration-300 transform hover:scale-[1.02] cursor-pointer select-none"
             >
               <span>Book Appointment</span>
 
@@ -530,8 +544,9 @@ export default function Header() {
 
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 text-hospital-primary rounded-lg hover:bg-slate-100 transition-colors"
+              className="p-2.5 text-hospital-primary rounded-lg hover:bg-slate-100 transition-colors"
               aria-label="Toggle navigation"
+              aria-expanded={mobileMenuOpen}
             >
               {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>
@@ -544,25 +559,26 @@ export default function Header() {
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div
-            className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity"
+            className="fixed inset-0 bg-slate-900/60"
             onClick={() => setMobileMenuOpen(false)}
           ></div>
-          <div className="fixed right-0 top-0 bottom-0 w-5/6 max-w-sm bg-white p-6 shadow-2xl flex flex-col justify-between overflow-y-auto">
+          <div className="fixed right-0 top-0 bottom-0 w-5/6 max-w-sm bg-white p-6 shadow-2xl flex flex-col justify-between overflow-y-auto overscroll-contain">
             <div>
               <div className="flex items-center justify-between pb-6 border-b border-slate-100">
                 <img src="/logo.png" alt="ABC Hospital" className="h-10 w-auto" />
                 <button
                   onClick={() => setMobileMenuOpen(false)}
-                  className="p-1 rounded-full text-slate-500 hover:bg-slate-100"
+                  className="p-2.5 -mr-2.5 rounded-full text-slate-500 hover:bg-slate-100"
+                  aria-label="Close navigation"
                 >
                   <X className="w-6 h-6" />
                 </button>
               </div>
 
-              <div className="mt-6 flex flex-col gap-4">
+              <div className="mt-4 flex flex-col gap-1.5">
                 <button
                   onClick={() => handleNavClick('/')}
-                  className={`text-left text-base font-bold py-1 border-b border-slate-50 ${
+                  className={`text-left text-base font-bold py-2 border-b border-slate-50 ${
                     currentPath === '/' ? 'text-hospital-azure' : 'text-slate-800'
                   }`}
                 >
@@ -570,7 +586,7 @@ export default function Header() {
                 </button>
                 <button
                   onClick={() => handleNavClick('/specialties')}
-                  className={`text-left text-base font-bold py-1 border-b border-slate-50 ${
+                  className={`text-left text-base font-bold py-2 border-b border-slate-50 ${
                     currentPath === '/specialties' ? 'text-hospital-azure' : 'text-slate-800'
                   }`}
                 >
@@ -578,7 +594,7 @@ export default function Header() {
                 </button>
                 <button
                   onClick={() => handleNavClick('/centres')}
-                  className={`text-left text-base font-bold py-1 border-b border-slate-50 ${
+                  className={`text-left text-base font-bold py-2 border-b border-slate-50 ${
                     currentPath === '/centres' ? 'text-hospital-azure' : 'text-slate-800'
                   }`}
                 >
@@ -586,7 +602,7 @@ export default function Header() {
                 </button>
                 <button
                   onClick={() => handleNavClick('/doctors')}
-                  className={`text-left text-base font-bold py-1 border-b border-slate-50 ${
+                  className={`text-left text-base font-bold py-2 border-b border-slate-50 ${
                     currentPath === '/doctors' ? 'text-hospital-azure' : 'text-slate-800'
                   }`}
                 >
@@ -594,7 +610,7 @@ export default function Header() {
                 </button>
                 <button
                   onClick={() => handleNavClick('/packages')}
-                  className={`text-left text-base font-bold py-1 border-b border-slate-50 ${
+                  className={`text-left text-base font-bold py-2 border-b border-slate-50 ${
                     currentPath === '/packages' ? 'text-hospital-azure' : 'text-slate-800'
                   }`}
                 >
@@ -602,7 +618,7 @@ export default function Header() {
                 </button>
                 <button
                   onClick={() => handleNavClick('/patient-services')}
-                  className={`text-left text-base font-bold py-1 border-b border-slate-50 ${
+                  className={`text-left text-base font-bold py-2 border-b border-slate-50 ${
                     currentPath === '/patient-services' ? 'text-hospital-azure' : 'text-slate-800'
                   }`}
                 >
@@ -610,7 +626,7 @@ export default function Header() {
                 </button>
                 <button
                   onClick={() => handleNavClick('/about')}
-                  className={`text-left text-base font-bold py-1 border-b border-slate-50 ${
+                  className={`text-left text-base font-bold py-2 border-b border-slate-50 ${
                     currentPath === '/about' ? 'text-hospital-azure' : 'text-slate-800'
                   }`}
                 >
@@ -618,7 +634,7 @@ export default function Header() {
                 </button>
                 <button
                   onClick={() => handleNavClick('/contact')}
-                  className={`text-left text-base font-bold py-1 border-b border-slate-50 ${
+                  className={`text-left text-base font-bold py-2 border-b border-slate-50 ${
                     currentPath === '/contact' ? 'text-hospital-azure' : 'text-slate-800'
                   }`}
                 >

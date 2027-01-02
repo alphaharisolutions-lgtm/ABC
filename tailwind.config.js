@@ -7,6 +7,14 @@ export default {
   ],
   theme: {
     extend: {
+      screens: {
+        // Pinned sections drop secondary text when the window is not tall (small phones and laptops)
+        short: { raw: '(max-height: 720px)' },
+        // Hero layout with the text beside the film: desktops, and phones held sideways
+        side: { raw: '(min-width: 1024px), (max-height: 480px) and (min-width: 560px)' },
+        'landscape-phone': { raw: '(max-height: 480px) and (min-width: 560px)' },
+      },
+      spacing: { 18: '4.5rem' },
       colors: {
         hospital: {
           darkest: '#070f1e',

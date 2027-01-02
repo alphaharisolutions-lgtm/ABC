@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   Stethoscope,
   Award,
@@ -15,6 +15,7 @@ import {
   Check
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { clamp } from '@/lib/pin';
 
 export const DOCTORS = [
   {
@@ -115,71 +116,61 @@ export const DOCTORS = [
   },
 ];
 
-function clamp(v, min, max) {
-  return Math.min(Math.max(v, min), max);
-}
-
 export default function DoctorsStackReveal({ onNavigate }) {
-  const containerRef = useRef(null);
   const cardRefs = useRef([]);
-  const [cardProgress, setCardProgress] = useState([0, 0, 0]);
 
-  // Track scroll position to calculate 3D tilt and reveal progress smoothly
+  // Cards dock under the header one on top of the other, flattening out as they arrive
   useEffect(() => {
-    let animId;
+    const cards = cardRefs.current;
+    let raf = 0;
+    let tops = [];
 
-    const handleScroll = () => {
-      if (!containerRef.current) return;
-      const windowHeight = window.innerHeight;
-      const rect = containerRef.current.getBoundingClientRect();
-
-      // Skip calculation if section is completely off-screen
-      if (rect.bottom < -100 || rect.top > windowHeight + 100) return;
-
-      const newProgress = cardRefs.current.map((cardEl, index) => {
-        if (!cardEl) return 0;
-        const cardRect = cardEl.getBoundingClientRect();
-        // Target sticky top offset: 110px for card 0, 152px for card 1, 194px for card 2
-        const targetTop = 110 + index * 42;
-        // Distance above the target sticky position
-        const dist = cardRect.top - targetTop;
-
-        // When dist > 350, card is approaching (progress = 0)
-        // When dist <= 0, card has docked in the stack (progress = 1)
-        const p = clamp(1 - dist / 350, 0, 1);
-        return p;
+    const update = () => {
+      raf = 0;
+      if (cards[0].parentElement.getBoundingClientRect().top > window.innerHeight) return;
+      const progress = cards.map((card, i) => clamp(1 - (card.getBoundingClientRect().top - tops[i]) / 350, 0, 1));
+      cards.forEach((card, i) => {
+        const scale = 0.96 + progress[i] * 0.04 - (progress[i + 1] ?? 0) * 0.04;
+        card.style.transform = `perspective(1200px) rotateX(${((1 - progress[i]) * 10).toFixed(2)}deg) scale(${scale.toFixed(4)})`;
       });
-
-      setCardProgress(newProgress);
+    };
+    const schedule = () => {
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+    const measure = () => {
+      const phone = window.innerWidth < 768;
+      // A card taller than the screen docks higher, so its last lines are seen before the next one covers it
+      tops = cards.map((card, i) =>
+        Math.min(phone ? 76 + i * 14 : 96 + i * 32, window.innerHeight - card.offsetHeight - 16)
+      );
+      cards.forEach((card, i) => (card.style.top = `${tops[i]}px`));
+      schedule();
     };
 
-    const onScroll = () => {
-      cancelAnimationFrame(animId);
-      animId = requestAnimationFrame(handleScroll);
-    };
-
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll, { passive: true });
-    handleScroll();
-
+    measure();
+    const observer = new ResizeObserver(measure);
+    cards.forEach((card) => observer.observe(card));
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', measure);
     return () => {
-      cancelAnimationFrame(animId);
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
+      cancelAnimationFrame(raf);
+      observer.disconnect();
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', measure);
     };
   }, []);
 
   return (
-    <section className="py-20 sm:py-28 relative overflow-x-clip bg-gradient-to-b from-white via-slate-50/50 to-white border-b border-slate-200/70">
+    <section className="py-14 sm:py-24 relative overflow-x-clip bg-gradient-to-b from-white via-slate-50/50 to-white border-b border-slate-200/70">
       
       {/* Subtle Ambient Background Lighting */}
-      <div className="absolute top-1/4 -left-32 w-96 h-96 bg-blue-100/30 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-1/4 -right-32 w-96 h-96 bg-rose-100/25 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute top-1/4 -left-32 w-96 h-96 text-blue-100/30 glow pointer-events-none" />
+      <div className="absolute bottom-1/4 -right-32 w-96 h-96 text-rose-100/25 glow pointer-events-none" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         
         {/* Section Header */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-16 gap-6">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-10 sm:mb-16 gap-6">
           <div>
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200/80 text-hospital-azure text-xs font-black tracking-widest uppercase mb-3 shadow-2xs">
               <Stethoscope className="w-3.5 h-3.5 text-hospital-azure" />
@@ -207,45 +198,25 @@ export default function DoctorsStackReveal({ onNavigate }) {
             Cards dock with 3D tilt, stacking on top of each other!
             ============================================================= */}
         <div
-          ref={containerRef}
           className="max-w-5xl mx-auto relative flex flex-col items-center pb-20 sm:pb-28"
           style={{ perspective: '1200px' }}
         >
           {DOCTORS.map((doc, index) => {
             const { theme } = doc;
-            const progress = cardProgress[index] || 0;
-            // Next card progress determines whether this card scales down as the next card stacks on top
-            const nextProgress = cardProgress[index + 1] || 0;
-
-            // Framer Stack Scroll Reveal physics:
-            // Approaching cards tilt back by up to 10 degrees and flatten to 0 degrees as they dock
-            const rotateX = (1 - progress) * 10;
-            // Underlying cards scale down subtly (1.0 -> 0.96) when overlapped by next card
-            const scale = (0.96 + progress * 0.04) - nextProgress * 0.04;
-            // Sticky top position:
-            // Mobile: 72px + index * 16px (fits within viewport without cutting off bottom)
-            // Desktop: 110px + index * 42px
-            const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
-            const stickyTop = isMobile ? (72 + index * 16) : (110 + index * 42);
-            const zIndex = 10 + index * 10;
-
             return (
               <div
                 key={doc.id}
                 ref={(el) => (cardRefs.current[index] = el)}
                 style={{
-                  top: `${stickyTop}px`,
-                  zIndex,
-                  transform: `perspective(1200px) rotateX(${rotateX}deg) scale(${scale})`,
+                  zIndex: 10 + index * 10,
                   transformOrigin: 'top center',
                   willChange: 'transform',
-                  transition: 'box-shadow 0.3s ease',
-                  marginBottom: index < DOCTORS.length - 1 ? (isMobile ? '40px' : '72px') : '0px',
                 }}
                 className={cn(
                   'sticky w-full rounded-[24px] sm:rounded-[36px] p-4 sm:p-8 md:p-10 cursor-pointer group',
                   'border shadow-[0_24px_60px_-15px_rgba(15,23,42,0.12),0_4px_16px_-4px_rgba(15,23,42,0.04)]',
-                  'transition-all duration-300 overflow-hidden',
+                  'transition-colors duration-300 overflow-hidden',
+                  index < DOCTORS.length - 1 && 'mb-10 md:mb-[72px]',
                   theme.cardBg,
                   theme.cardBorder
                 )}
@@ -253,8 +224,8 @@ export default function DoctorsStackReveal({ onNavigate }) {
               >
                 {/* Ambient Soft Glow Blob */}
                 <div
-                  className="absolute -top-24 -right-24 w-64 h-64 rounded-full blur-3xl pointer-events-none opacity-60 transition-transform duration-700 group-hover:scale-125"
-                  style={{ background: theme.glow }}
+                  className="absolute -top-32 -right-32 w-96 h-96 pointer-events-none transition-transform duration-700 group-hover:scale-125"
+                  style={{ background: `radial-gradient(closest-side, ${theme.glow}, transparent)` }}
                 />
 
                 {/* Card Top Meta Bar */}

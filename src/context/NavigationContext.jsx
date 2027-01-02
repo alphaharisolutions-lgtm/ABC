@@ -53,7 +53,7 @@ export function NavigationProvider({ children }) {
     const normalized = normalizePath(to);
     window.history.pushState({}, '', normalized);
     setCurrentPath(normalized);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: normalized === currentPath ? 'smooth' : 'instant' });
   };
 
   return (

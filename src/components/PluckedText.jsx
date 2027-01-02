@@ -423,7 +423,7 @@ export default function PluckedText({
     <Component className={cn("@container relative inline-flex w-auto justify-center", className)}>
       <div
         className={cn(
-          "group/pluck relative cursor-grab touch-none select-none px-[0.4em] py-[0.5em] font-black leading-none tracking-tight data-[grabbing]:cursor-grabbing",
+          "group/pluck relative cursor-grab touch-pan-y select-none px-[0.4em] py-[0.5em] font-black leading-none tracking-tight data-[grabbing]:cursor-grabbing",
           textColor,
           stageClassName
         )}

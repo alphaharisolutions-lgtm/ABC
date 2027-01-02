@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Award,
   Sparkles,
@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import PluckedText from './PluckedText';
 import { cn } from '@/lib/utils';
+import { clamp, scrollToPin, usePinProgress, useShortScreen } from '@/lib/pin';
+import FitBox from './FitBox';
 
 export const FOCUS_ITEMS = [
   {
@@ -163,114 +165,81 @@ export const FOCUS_ITEMS = [
   },
 ];
 
-function clamp(v, min, max) {
-  return Math.min(Math.max(v, min), max);
-}
+const CARD_HEIGHT = 240;
+const STEP = CARD_HEIGHT + 24;
+const REEL_HEIGHT = 480;
 
 export default function FocusGallery({ onNavigate }) {
+  return useShortScreen() ? <FocusList /> : <PinnedFocus onNavigate={onNavigate} />;
+}
+
+function FocusHeader() {
+  return (
+    <div className="w-full max-w-3xl mx-auto text-center px-4">
+      <div className="short:hidden inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-xs font-black tracking-widest uppercase mb-1 sm:mb-2">
+        <ShieldCheck className="w-3.5 h-3.5" />
+        <span>The ABC Distinction</span>
+      </div>
+      <div className="w-full flex justify-center">
+        <PluckedText
+          text="Why choose ABC?"
+          as="h2"
+          className="justify-center mx-auto"
+          stageClassName="text-[1.7rem] sm:text-4xl lg:text-5xl font-black text-hospital-primary tracking-tight px-1 py-1"
+          stringColor="text-hospital-azure/60"
+          tension={1}
+          strum={true}
+        />
+      </div>
+      <p className="short:hidden text-slate-500 text-xs sm:text-sm leading-relaxed max-w-xl mx-auto mt-1">
+        Setting the regional standard for clinical safety, compassionate bedside nursing, and transparent healthcare.
+      </p>
+    </div>
+  );
+}
+
+const focusCardClass = (theme) =>
+  cn('rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 border relative overflow-hidden flex flex-col justify-between bg-gradient-to-br', theme.cardGradient, theme.cardBorder);
+
+function FocusList() {
+  return (
+    <div className="py-12">
+      <FocusHeader />
+      <div className="mt-6 px-4 grid grid-cols-2 gap-4">
+        {FOCUS_ITEMS.map((item) => (
+          <div key={item.id} className={focusCardClass(item.theme)}>
+            <FocusCardContent item={item} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function PinnedFocus({ onNavigate }) {
   const trackRef = useRef(null);
-  const lastProgressRef = useRef(0);
-  const [scrollProgress, setScrollProgress] = useState(0);
-
-  // Monitor scroll over the sticky track
-  useEffect(() => {
-    let animId;
-
-    const handleScroll = () => {
-      if (!trackRef.current) return;
-      const rect = trackRef.current.getBoundingClientRect();
-      const windowHeight = window.innerHeight;
-
-      // Skip calculations if section is off screen to avoid scroll lag
-      if (rect.bottom < -200) {
-        if (lastProgressRef.current !== 1) {
-          lastProgressRef.current = 1;
-          setScrollProgress(1);
-        }
-        return;
-      }
-      if (rect.top > windowHeight + 200) {
-        if (lastProgressRef.current !== 0) {
-          lastProgressRef.current = 0;
-          setScrollProgress(0);
-        }
-        return;
-      }
-
-      const trackHeight = rect.height;
-      const scrollableDist = trackHeight - windowHeight;
-      if (scrollableDist <= 0) return;
-
-      const currentScroll = -rect.top;
-      const rawProgress = currentScroll / scrollableDist;
-      const progress = clamp(rawProgress, 0, 1);
-
-      // Throttle state updates to eliminate main-thread stutter
-      if (Math.abs(progress - lastProgressRef.current) > 0.004 || progress === 0 || progress === 1) {
-        lastProgressRef.current = progress;
-        setScrollProgress(progress);
-      }
-    };
-
-    const onScroll = () => {
-      cancelAnimationFrame(animId);
-      animId = requestAnimationFrame(handleScroll);
-    };
-
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll, { passive: true });
-    handleScroll();
-
-    return () => {
-      cancelAnimationFrame(animId);
-      window.removeEventListener('scroll', handleScroll);
-      window.removeEventListener('resize', handleScroll);
-    };
-  }, []);
-
+  const stageRef = useRef(null);
+  const reelRef = useRef(null);
+  const cardRefs = useRef([]);
   const totalItems = FOCUS_ITEMS.length;
-  // floatIndex is the continuous position in the reel (0 to 5)
-  const floatIndex = scrollProgress * (totalItems - 1);
-  const activeIndex = clamp(Math.round(floatIndex), 0, totalItems - 1);
+  const [activeIndex, setActiveIndex] = useState(0);
   const currentItem = FOCUS_ITEMS[activeIndex];
 
-  // Jump to specific card index
-  const jumpToIndex = useCallback((index) => {
-    if (!trackRef.current) return;
-    const rect = trackRef.current.getBoundingClientRect();
-    const trackTop = rect.top + window.scrollY;
-    const windowHeight = window.innerHeight;
-    const scrollableDist = rect.height - windowHeight;
-
-    const targetProgress = index / (totalItems - 1);
-    const targetY = trackTop + targetProgress * scrollableDist;
-
-    window.scrollTo({
-      top: targetY,
-      behavior: 'smooth',
+  // Moves the reel straight on the elements; React only renders when the active card changes
+  usePinProgress(trackRef, stageRef, (p) => {
+    const position = p * (totalItems - 1);
+    setActiveIndex(Math.round(position));
+    reelRef.current.style.transform = `translate3d(0, ${((REEL_HEIGHT - CARD_HEIGHT) / 2 - position * STEP).toFixed(1)}px, 0)`;
+    cardRefs.current.forEach((card, i) => {
+      const focus = 1 - Math.min(Math.abs(i - position), 1.2) / 1.2;
+      card.style.transform = `scale(${(0.88 + focus * 0.14).toFixed(4)})`;
+      card.style.opacity = (0.6 + focus * 0.4).toFixed(3);
     });
-  }, [totalItems]);
+  });
 
-  const goNext = () => {
-    if (activeIndex < totalItems - 1) {
-      jumpToIndex(activeIndex + 1);
-    }
-  };
-
-  const goPrev = () => {
-    if (activeIndex > 0) {
-      jumpToIndex(activeIndex - 1);
-    }
-  };
-
-  // Precise reel geometry so Card 01 is centered when floatIndex = 0:
-  const VIEWPORT_HEIGHT = 480;
-  const CARD_HEIGHT = 240;
-  const GAP = 24;
-  const STEP = CARD_HEIGHT + GAP; // 264px
-  // When floatIndex = 0, Card 0 must sit at top = (480 - 240)/2 = 120px inside the 480px viewport!
-  const centerOffset = (VIEWPORT_HEIGHT - CARD_HEIGHT) / 2; // 120px
-  const reelTranslateY = centerOffset - floatIndex * STEP;
+  const jumpToIndex = (index) => scrollToPin(trackRef.current, stageRef.current, index / (totalItems - 1));
+  const goNext = () => jumpToIndex(Math.min(activeIndex + 1, totalItems - 1));
+  const goPrev = () => jumpToIndex(Math.max(activeIndex - 1, 0));
 
   return (
     <div
@@ -278,63 +247,18 @@ export default function FocusGallery({ onNavigate }) {
       className="relative w-full"
       style={{ height: '210vh' }}
     >
-      {/* Pinned Sticky Stage */}
-      <div className="sticky top-20 sm:top-24 h-[calc(100vh-80px)] sm:h-[calc(100vh-96px)] flex flex-col justify-between py-6 sm:py-8 overflow-visible select-none">
-        
-        {/* =============================================================
-            1. SECTION NAME CENTERED IN THE MIDDLE (PER USER REQUEST)
-            ============================================================= */}
-        <div className="w-full max-w-3xl mx-auto text-center px-4 z-30">
-          
-          {/* Badge */}
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-xs font-black tracking-widest uppercase mb-2 shadow-2xs">
-            <ShieldCheck className="w-3.5 h-3.5" />
-            <span>The ABC Distinction</span>
-          </div>
+      <div ref={stageRef} className="pin-stage flex flex-col gap-2 sm:gap-4 pt-3 sm:pt-6 select-none">
+        <FocusHeader />
 
-          {/* Centered Plucked Text Title */}
-          <div className="w-full flex justify-center overflow-visible my-1">
-            <PluckedText
-              text="Why choose ABC?"
-              as="h2"
-              className="justify-center mx-auto"
-              stageClassName="text-3xl sm:text-4xl lg:text-5xl font-black text-hospital-primary tracking-tight px-1 py-1"
-              stringColor="text-hospital-azure/60"
-              tension={1}
-              strum={true}
-            />
-          </div>
-
-          {/* Centered Subtitle */}
-          <p className="text-slate-500 text-xs sm:text-sm leading-relaxed max-w-xl mx-auto">
-            Setting the regional standard for clinical safety, compassionate bedside nursing, and transparent healthcare.
-          </p>
-
-        </div>
-
-        {/* =============================================================
-            2. BELOW THE HEADER: 3-PART FOCUS ROW
-               [Left Side Text] <---> [Center Sharp Cards Reel] <---> [Right Side Text]
-            ============================================================= */}
-        <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 my-auto">
-          
-          {/* Mobile Heading Banner (visible only on small screens) */}
-          <div className="lg:hidden text-center mb-3">
-            <span className="text-xs font-black text-hospital-azure tracking-widest uppercase mr-2">
-              {currentItem.num} • {currentItem.badgeText}
-            </span>
-            <h3 className="text-xl font-black text-hospital-primary">
-              {currentItem.title}
-            </h3>
-          </div>
-
+        <FitBox>
+        <div className="w-full max-w-[calc(80rem*var(--fit,1))] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
             
             {/* ---------------------------------------------------------
                 LEFT SIDE: Active Card Title, Index & Tagline (Syncs with card)
                 --------------------------------------------------------- */}
             <div className="hidden lg:flex lg:col-span-3 flex-col justify-center items-end text-right pr-2">
-              <div key={currentItem.id} className="animate-in fade-in slide-in-from-bottom-2 duration-300 w-full flex flex-col items-end">
+              <div key={currentItem.id} className="animate-fadeIn w-full flex flex-col items-end">
                 
                 {/* Large Distinct Numeral */}
                 <span className="text-5xl lg:text-6xl font-black text-hospital-azure tracking-tighter block mb-2">
@@ -374,85 +298,33 @@ export default function FocusGallery({ onNavigate }) {
               >
                 {/* Absolute Top-Aligned Moving Track */}
                 <div
+                  ref={reelRef}
                   className="absolute left-0 right-0 top-0 flex flex-col items-center will-change-transform"
-                  style={{
-                    transform: `translate3d(0, ${reelTranslateY}px, 0)`,
-                    gap: `${GAP}px`,
-                    transition: 'transform 0.08s ease-out',
-                  }}
+                  style={{ gap: `${STEP - CARD_HEIGHT}px` }}
                 >
                   {FOCUS_ITEMS.map((item, index) => {
-                    const Icon = item.icon;
-                    const { theme } = item;
-
-                    // Distance from center:
-                    const dist = Math.abs(index - floatIndex);
-                    // Cosine/Smooth focus falloff:
-                    const focus = Math.max(0, 1 - Math.min(dist, 1.2) / 1.2);
-                    const scale = 0.88 + focus * 0.14; // 0.88 when peeking, 1.02 when focused
-                    const opacity = 0.60 + focus * 0.40; // 0.60 when peeking, 1.0 when focused
-                    // STRICTLY NO BLUR: filter: 'none' for 100% sharpness per user instruction
-                    const isFocused = dist < 0.45;
+                    const isFocused = index === activeIndex;
 
                     return (
                       <div
                         key={item.id}
+                        ref={(el) => (cardRefs.current[index] = el)}
                         onClick={() => jumpToIndex(index)}
                         style={{
                           height: `${CARD_HEIGHT}px`,
-                          transform: `scale(${scale})`,
-                          opacity: opacity,
-                          filter: 'none', // 100% crisp and readable, NO BLUR
                           willChange: 'transform, opacity',
                           zIndex: isFocused ? 20 : 10,
                           boxShadow: isFocused
-                            ? `0 24px 55px -12px ${theme.glow}, 0 10px 25px -5px rgba(15,23,42,0.08)`
+                            ? `0 24px 55px -12px ${item.theme.glow}, 0 10px 25px -5px rgba(15,23,42,0.08)`
                             : '0 8px 24px -6px rgba(15,23,42,0.06)',
                         }}
                         className={cn(
-                          'w-[calc(100vw-36px)] max-w-[340px] sm:max-w-[410px] md:max-w-[440px] shrink-0 rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 cursor-pointer transition-all duration-200 border relative overflow-hidden flex flex-col justify-between select-none',
-                          'bg-gradient-to-br backdrop-blur-xl',
-                          theme.cardGradient,
-                          theme.cardBorder,
-                          isFocused ? theme.ringColor : ''
+                          'w-[95%] max-w-[440px] shrink-0 cursor-pointer transition-shadow duration-200',
+                          focusCardClass(item.theme),
+                          isFocused && item.theme.ringColor
                         )}
                       >
-                        {/* Top Banner Row: Icon + Badge + Big Number */}
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                            <div className={cn('w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl flex items-center justify-center shadow-md shrink-0', theme.cardBanner)}>
-                              <Icon className="w-5 h-5 sm:w-6 sm:h-6" />
-                            </div>
-                            <span className={cn('inline-block text-[10px] sm:text-[11px] font-black uppercase tracking-wider px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full border shadow-2xs truncate', theme.badgeBg)}>
-                              {item.highlight}
-                            </span>
-                          </div>
-
-                          <span className="text-2xl sm:text-4xl font-black text-slate-800/80 tracking-tighter shrink-0 ml-2">
-                            {item.num}
-                          </span>
-                        </div>
-
-                        {/* Center Card Title & Summary */}
-                        <div className="my-auto py-2">
-                          <h4 className="text-lg sm:text-2xl font-black text-hospital-primary tracking-tight leading-tight mb-1 sm:mb-1.5">
-                            {item.title}
-                          </h4>
-                          <p className="text-xs sm:text-sm text-slate-600 font-medium leading-relaxed line-clamp-2">
-                            {item.desc}
-                          </p>
-                        </div>
-
-                        {/* Bottom Stats Pills */}
-                        <div className="flex items-center justify-between pt-2.5 sm:pt-3 border-t border-slate-200/70 text-[11px] sm:text-xs font-bold text-slate-700 bg-white/60 -mx-5 -mb-5 sm:-mx-7 sm:-mb-7 px-5 sm:px-7 py-2.5 sm:py-3 rounded-b-[24px] sm:rounded-b-[28px]">
-                          {item.stats.map((s, sIdx) => (
-                            <div key={sIdx} className="flex items-center gap-1.5">
-                              <span className="w-2 h-2 rounded-full bg-hospital-azure" />
-                              <span className="text-slate-500 font-semibold">{s.label}:</span>
-                              <span className="font-black text-slate-900">{s.val}</span>
-                            </div>
-                          ))}
-                        </div>
+                        <FocusCardContent item={item} />
                       </div>
                     );
                   })}
@@ -464,15 +336,15 @@ export default function FocusGallery({ onNavigate }) {
             {/* ---------------------------------------------------------
                 RIGHT SIDE: Small Descriptive Text about the Card (Syncs with card)
                 --------------------------------------------------------- */}
-            <div className="lg:col-span-3 flex flex-col justify-center items-start text-left pl-2">
-              <div key={`desc-${currentItem.id}`} className="animate-in fade-in slide-in-from-bottom-2 duration-300 w-full space-y-3.5">
+            <div className="hidden lg:flex lg:col-span-3 flex-col justify-center items-start text-left pl-2">
+              <div key={`desc-${currentItem.id}`} className="animate-fadeIn w-full space-y-3.5">
                 
                 <span className="text-[11px] font-black uppercase tracking-widest text-slate-400 block">
                   Clinical Distinction Details
                 </span>
 
                 {/* Narrative Paragraph */}
-                <p className="text-slate-700 text-xs sm:text-sm leading-relaxed bg-white/95 backdrop-blur-md p-4 rounded-2xl border border-slate-200/90 shadow-2xs">
+                <p className="text-slate-700 text-xs sm:text-sm leading-relaxed bg-white/95 p-4 rounded-2xl border border-slate-200/90 shadow-2xs">
                   {currentItem.desc}
                 </p>
 
@@ -506,21 +378,22 @@ export default function FocusGallery({ onNavigate }) {
           </div>
 
         </div>
+        </FitBox>
 
         {/* =============================================================
             3. BOTTOM INTERACTIVE STEPPER & CONTROLS
             ============================================================= */}
-        <div className="w-full max-w-md mx-auto flex items-center justify-between px-4 z-30">
+        <div className="w-full max-w-md mx-auto flex items-center justify-between gap-3 px-4">
           
           {/* Stepper Dots */}
-          <div className="flex items-center gap-2">
+          <div className="[@media(max-width:359px)]:hidden flex items-center gap-2">
             {FOCUS_ITEMS.map((item, idx) => (
               <button
                 key={item.id}
                 onClick={() => jumpToIndex(idx)}
-                title={item.title}
+                aria-label={`Show ${item.title}`}
                 className={cn(
-                  'transition-all duration-300 rounded-full cursor-pointer',
+                  'relative transition-all duration-300 rounded-full cursor-pointer before:absolute before:-inset-x-1 before:-inset-y-4',
                   activeIndex === idx
                     ? 'w-7 h-2 bg-hospital-azure'
                     : 'w-2 h-2 bg-slate-300 hover:bg-slate-400'
@@ -530,7 +403,13 @@ export default function FocusGallery({ onNavigate }) {
           </div>
 
           {/* Micro Status Text */}
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">
+          <button
+            onClick={() => onNavigate?.('/about')}
+            className={cn('lg:hidden inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-[11px] font-black uppercase tracking-wider whitespace-nowrap text-white', currentItem.theme.accentBg)}
+          >
+            Explore <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+          <span className="hidden lg:inline text-[11px] font-bold text-slate-500 uppercase tracking-widest whitespace-nowrap">
             {activeIndex + 1} of {totalItems} • Scroll to navigate
           </span>
 
@@ -538,15 +417,17 @@ export default function FocusGallery({ onNavigate }) {
           <div className="flex items-center gap-1.5">
             <button
               onClick={goPrev}
+              aria-label="Previous"
               disabled={activeIndex === 0}
-              className="w-8 h-8 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center shadow-2xs cursor-pointer transition-colors"
+              className="w-10 h-10 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center shadow-2xs cursor-pointer transition-colors"
             >
               <ChevronUp className="w-4 h-4" />
             </button>
             <button
               onClick={goNext}
+              aria-label="Next"
               disabled={activeIndex === totalItems - 1}
-              className="w-8 h-8 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center shadow-2xs cursor-pointer transition-colors"
+              className="w-10 h-10 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center shadow-2xs cursor-pointer transition-colors"
             >
               <ChevronDown className="w-4 h-4" />
             </button>
@@ -556,5 +437,50 @@ export default function FocusGallery({ onNavigate }) {
 
       </div>
     </div>
+  );
+}
+function FocusCardContent({ item }) {
+  const Icon = item.icon;
+  const { theme } = item;
+
+  return (
+    <>
+                        {/* Top Banner Row: Icon + Badge + Big Number */}
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                            <div className={cn('w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl flex items-center justify-center shadow-md shrink-0', theme.cardBanner)}>
+                              <Icon className="w-5 h-5 sm:w-6 sm:h-6" />
+                            </div>
+                            <span className={cn('inline-block text-[10px] sm:text-[11px] font-black uppercase tracking-wider px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full border shadow-2xs truncate', theme.badgeBg)}>
+                              {item.highlight}
+                            </span>
+                          </div>
+
+                          <span className="text-2xl sm:text-4xl font-black text-slate-800/80 tracking-tighter shrink-0 ml-2">
+                            {item.num}
+                          </span>
+                        </div>
+
+                        {/* Center Card Title & Summary */}
+                        <div className="my-auto py-2">
+                          <h4 className="text-lg sm:text-2xl font-black text-hospital-primary tracking-tight leading-tight mb-1 sm:mb-1.5">
+                            {item.title}
+                          </h4>
+                          <p className="text-xs sm:text-sm text-slate-600 font-medium leading-relaxed line-clamp-4 lg:line-clamp-2">
+                            {item.desc}
+                          </p>
+                        </div>
+
+                        {/* Bottom Stats Pills */}
+                        <div className="flex items-center justify-between gap-2 pt-2.5 sm:pt-3 border-t border-slate-200/70 text-[11px] sm:text-xs font-bold text-slate-700 bg-white/60 -mx-5 -mb-5 sm:-mx-7 sm:-mb-7 px-5 sm:px-7 py-2.5 sm:py-3 rounded-b-[24px] sm:rounded-b-[28px]">
+                          {item.stats.map((s, sIdx) => (
+                            <div key={sIdx} className="flex items-center gap-1.5">
+                              <span className="w-2 h-2 rounded-full bg-hospital-azure" />
+                              <span className="text-slate-500 font-semibold">{s.label}:</span>
+                              <span className="font-black text-slate-900">{s.val}</span>
+                            </div>
+                          ))}
+                        </div>
+    </>
   );
 }

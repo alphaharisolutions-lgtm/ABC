@@ -232,11 +232,12 @@ function ShaderCanvas() {
 
     let rafId = 0;
     let startTime = performance.now();
+    let lastDraw = 0;
     let isVisible = true;
 
     const resize = () => {
       if (!canvas) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = 0.5; // a soft gradient: half size looks the same and costs a fraction on high-density screens
       const width = Math.max(1, Math.floor(canvas.clientWidth * dpr));
       const height = Math.max(1, Math.floor(canvas.clientHeight * dpr));
       if (canvas.width !== width || canvas.height !== height) {
@@ -264,10 +265,12 @@ function ShaderCanvas() {
         rafId = 0;
         return;
       }
+      rafId = requestAnimationFrame(render);
+      if (time - lastDraw < 30) return; // about 30 frames a second is plenty for a slow drift
+      lastDraw = time;
       const elapsed = (time - startTime) * 0.001;
       gl.uniform1f(uTimeLoc, elapsed);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
-      rafId = requestAnimationFrame(render);
     };
 
     rafId = requestAnimationFrame(render);
@@ -302,9 +305,6 @@ export default function ShaderOfferBanner() {
   return (
     <section className="py-6 sm:py-10 lg:py-12 px-4 sm:px-6 lg:px-8 bg-white relative overflow-hidden select-none">
       
-      {/* Background Ambience Glow */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[340px] bg-gradient-to-r from-pink-100/40 via-rose-100/30 to-purple-100/40 rounded-full blur-3xl pointer-events-none -z-10" />
-
       <div className="max-w-[1174px] mx-auto">
         
         {/* =============================================================
@@ -325,7 +325,7 @@ export default function ShaderOfferBanner() {
             <div className="space-y-2.5 sm:space-y-3">
               
               {/* Top Tag Pill */}
-              <div className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-full bg-white/70 backdrop-blur-md border border-[rgba(230,67,148,0.42)] shadow-sm">
+              <div className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-full bg-white/75 border border-[rgba(230,67,148,0.42)] shadow-sm">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#e64394] animate-pulse" />
                 <span className="text-[10px] sm:text-[12px] font-bold uppercase tracking-[1.4px] text-[#e64394]">
                   PREMIER BIRTH CARE
@@ -378,13 +378,14 @@ export default function ShaderOfferBanner() {
             <img
               src="/cta.png"
               alt="Care at ABC Hospital"
+              loading="lazy"
               className="absolute -bottom-1 sm:-bottom-2 lg:-bottom-2.5 -right-1 sm:-right-1 lg:-right-1.5 xl:-right-2 w-auto h-[230px] sm:h-[360px] md:h-[375px] lg:h-[385px] xl:h-[395px] max-w-none object-contain object-right-bottom filter drop-shadow-[-14px_18px_36px_rgba(230,67,148,0.22)] select-none pointer-events-none z-10 transition-transform duration-500 hover:scale-[1.02]"
               draggable={false}
             />
 
             {/* FLOATING FROSTED GLASS STAT CARD 1 (Top Left of Hands) */}
             <div
-              className="absolute top-2 sm:top-5 lg:top-6 right-2 sm:right-auto sm:left-[45%] lg:left-auto lg:right-[330px] xl:right-[370px] bg-white/85 backdrop-blur-md rounded-xl sm:rounded-2xl p-2 sm:p-3.5 shadow-sm sm:shadow-[0_12px_32px_rgba(0,0,0,0.06)] border border-white/80 max-w-[135px] sm:max-w-[210px] z-20 pointer-events-auto"
+              className="absolute top-2 sm:top-5 lg:top-6 right-2 sm:right-auto sm:left-[45%] lg:left-auto lg:right-[330px] xl:right-[370px] bg-white/90 rounded-xl sm:rounded-2xl p-2 sm:p-3.5 shadow-sm sm:shadow-[0_12px_32px_rgba(0,0,0,0.06)] border border-white/80 max-w-[135px] sm:max-w-[210px] z-20 pointer-events-auto"
               style={{
                 animation: 'floatingCard 3.5s ease-in-out infinite alternate',
               }}
@@ -419,7 +420,7 @@ export default function ShaderOfferBanner() {
 
             {/* FLOATING MINI-BADGE 2 (Bottom Right) */}
             <div
-              className="absolute bottom-2 sm:bottom-5 right-2 sm:right-6 lg:right-7 bg-white/90 backdrop-blur-md rounded-xl sm:rounded-2xl p-2 sm:p-3.5 shadow-sm sm:shadow-[0_12px_32px_rgba(0,0,0,0.08)] border border-white/80 flex items-center gap-2 sm:gap-2.5 z-20 pointer-events-auto"
+              className="absolute bottom-2 sm:bottom-5 right-2 sm:right-6 lg:right-7 bg-white/95 rounded-xl sm:rounded-2xl p-2 sm:p-3.5 shadow-sm sm:shadow-[0_12px_32px_rgba(0,0,0,0.08)] border border-white/80 flex items-center gap-2 sm:gap-2.5 z-20 pointer-events-auto"
               style={{
                 animation: 'floatingCardReverse 4s ease-in-out infinite alternate',
               }}

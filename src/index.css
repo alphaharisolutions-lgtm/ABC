@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Lilita+One&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -19,6 +17,42 @@
 @layer utilities {
   .\@container {
     container-type: inline-size;
+  }
+}
+
+/* Sticky stage of a pinned scroll section. It fills the screen even when a phone's address bar is hidden,
+   while the padding keeps its content inside what is visible when the bar is showing. */
+.pin-stage {
+  position: sticky;
+  top: 5rem;
+  height: calc(100vh - 5rem);
+  padding-bottom: 1rem;
+  padding-bottom: calc(1rem + 100lvh - 100svh);
+}
+@media (min-width: 640px) {
+  .pin-stage {
+    top: 6rem;
+    height: calc(100vh - 6rem);
+  }
+}
+
+/* Soft colour glow: looks like a blurred disc, without the cost of a blur filter */
+.glow {
+  background-image: radial-gradient(closest-side, currentColor 15%, transparent);
+  transform: scale(1.3);
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+}
+.animate-fadeIn {
+  animation: fadeIn 0.3s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }
 
@@ -143,12 +177,10 @@
    --------------------------------------------------------------------- */
 .card-luxury {
   position: relative;
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: rgba(255, 255, 255, 0.97);
   border: 1px solid rgba(226, 232, 240, 0.85);
   box-shadow: 0 10px 30px -8px rgba(15, 23, 42, 0.05), 0 2px 6px -1px rgba(15, 23, 42, 0.02);
-  transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.35s, box-shadow 0.35s;
 }
 
 .card-luxury:hover {
@@ -168,9 +200,7 @@
 }
 
 .frosted-pill {
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(255, 255, 255, 0.94);
   border: 1px solid rgba(226, 232, 240, 0.9);
 }
 

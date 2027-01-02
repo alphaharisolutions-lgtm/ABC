@@ -1,16 +1,16 @@
 import React from 'react';
 import { X, Check } from 'lucide-react';
 
-export default function CareModal({ service, onClose }) {
+export default function CareModal({ service, onClose, onBookAppointment }) {
   if (!service) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-hospital-darkest/75 backdrop-blur-md transition-opacity"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-hospital-darkest/80 transition-opacity"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-2xl bg-white rounded-3xl p-8 sm:p-10 shadow-2xl overflow-hidden transition-all transform animate-in fade-in zoom-in-95 duration-200"
+        className="relative w-full max-w-2xl bg-white rounded-3xl max-h-full p-6 sm:p-10 shadow-2xl overflow-y-auto transition-all transform animate-in fade-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -51,8 +51,11 @@ export default function CareModal({ service, onClose }) {
 
         <div className="flex flex-wrap items-center gap-4">
           <a
-            href="#lets-talk"
-            onClick={onClose}
+            href="/contact"
+            onClick={(e) => {
+              e.preventDefault();
+              onBookAppointment();
+            }}
             className="px-8 py-3 rounded-full text-sm font-bold text-white bg-hospital-primary hover:bg-hospital-navy shadow-md transition-all"
           >
             Book This Service

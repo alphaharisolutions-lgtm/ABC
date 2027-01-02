@@ -154,8 +154,8 @@ export default function SpecialtiesPage() {
           Page Hero Header with Ambient Architectural Glow
           ------------------------------------------------------------- */}
       <section className="relative pt-32 sm:pt-40 pb-20 sm:pb-28 bg-gradient-to-b from-white via-slate-50/60 to-white border-b border-slate-200/80 overflow-hidden">
-        <div className="absolute top-0 left-1/4 w-96 h-96 bg-blue-100/35 rounded-full blur-3xl pointer-events-none"></div>
-        <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-rose-100/30 rounded-full blur-3xl pointer-events-none"></div>
+        <div className="absolute top-0 left-1/4 w-96 h-96 text-blue-100/35 glow pointer-events-none"></div>
+        <div className="absolute bottom-0 right-1/4 w-96 h-96 text-rose-100/30 glow pointer-events-none"></div>
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-10 max-w-3xl">
           <ScrollReveal direction="up" distance={24} duration={600}>
@@ -215,7 +215,7 @@ export default function SpecialtiesPage() {
 
                 <button
                   onClick={() => navigate('/contact')}
-                  className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-hospital-azure hover:underline cursor-pointer group"
+                  className="inline-flex items-center gap-2 whitespace-nowrap text-xs font-bold uppercase tracking-wider text-hospital-azure hover:underline cursor-pointer group"
                 >
                   <span>Book for this department</span>
                   <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
@@ -224,7 +224,7 @@ export default function SpecialtiesPage() {
             </ScrollReveal>
 
             {/* Staggered Specialty Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
               {cat.items.map((item, itemIdx) => {
                 const Icon = item.icon;
                 return (

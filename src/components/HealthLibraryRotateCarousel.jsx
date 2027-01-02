@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   ArrowRight,
@@ -12,6 +12,8 @@ import {
   ChevronRight
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { clamp, scrollToPin, usePinProgress, useMediaQuery, useShortScreen } from '@/lib/pin';
+import FitBox from './FitBox';
 
 export const HEALTH_ARTICLES = [
   {
@@ -178,246 +180,110 @@ export const HEALTH_ARTICLES = [
   },
 ];
 
-function clamp(v, min, max) {
-  return Math.min(Math.max(v, min), max);
+export default function HealthLibraryRotateCarousel({ onReadArticle }) {
+  return useShortScreen() ? <LibraryList onReadArticle={onReadArticle} /> : <PinnedLibrary onReadArticle={onReadArticle} />;
 }
 
-export default function HealthLibraryRotateCarousel({ onReadArticle }) {
+function LibraryHeader({ children }) {
+  return (
+    <div className="relative w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-end justify-between gap-3">
+      <div>
+        <div className="short:hidden inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200/90 text-hospital-azure text-[11px] sm:text-xs font-black tracking-wider sm:tracking-widest uppercase mb-2 whitespace-nowrap">
+          <BookOpen className="w-3.5 h-3.5 text-hospital-azure" />
+          <span>Clinical Guidance<span className="hidden sm:inline"> • Health Library</span></span>
+        </div>
+        <h2 className="text-2xl sm:text-4xl lg:text-5xl font-black text-hospital-primary tracking-tight">
+          Health library
+        </h2>
+      </div>
+      <div className="flex items-center gap-2 shrink-0">{children}</div>
+    </div>
+  );
+}
+
+function LibraryList({ onReadArticle }) {
+  return (
+    <section id="health-library-section" className="py-12 bg-gradient-to-b from-[#fdfefe] to-[#f0f4f9] border-y border-slate-200/80">
+      <LibraryHeader />
+      <div className="mt-6 px-4 grid grid-cols-2 gap-4">
+        {HEALTH_ARTICLES.map((article) => (
+          <div key={article.id} className="relative overflow-hidden rounded-3xl bg-white border border-slate-200/90 p-5 flex flex-col justify-between">
+            <ArticleContent article={article} onReadArticle={onReadArticle} />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function PinnedLibrary({ onReadArticle }) {
   const trackRef = useRef(null);
   const stageRef = useRef(null);
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [isMobile, setIsMobile] = useState(false);
-  const isMobileRef = useRef(false);
-
-  const activeIndexRef = useRef(0);
-  const numArticles = HEALTH_ARTICLES.length;
   const itemRefs = useRef([]);
-  const itemNodeCache = useRef([]);
+  const motion = useRef({ current: 0, target: 0, raf: 0, last: 0 });
+  const [activeIndex, setActiveIndex] = useState(0);
+  const numArticles = HEALTH_ARTICLES.length;
+  const activeArticle = HEALTH_ARTICLES[activeIndex];
 
-  // Smooth lerp physics for radial wheel rotation
-  const animStateRef = useRef({
-    currentPos: 0,
-    targetPos: 0,
+  const phone = useMediaQuery('(max-width: 639px)');
+  const stacked = useMediaQuery('(max-width: 1023px)');
+  const radius = phone ? 180 : stacked ? 220 : 400;
+  const stepDegrees = stacked ? 22 : 24;
+
+  const place = (position) => {
+    setActiveIndex(clamp(Math.round(position), 0, numArticles - 1));
+    itemRefs.current.forEach((el, i) => {
+      const offset = i - position;
+      const distance = Math.abs(offset);
+      if (distance >= 2.5) {
+        el.style.visibility = 'hidden';
+        return;
+      }
+      const degrees = offset * stepDegrees;
+      const radians = (degrees * Math.PI) / 180;
+      const x = (1 - Math.cos(radians)) * 140;
+      const y = Math.sin(radians) * radius;
+      el.style.visibility = 'visible';
+      el.style.transform = `translate3d(${x.toFixed(1)}px, calc(-50% + ${y.toFixed(1)}px), 0) scale(${clamp(1.04 - distance * 0.11, 0.74, 1.04).toFixed(3)}) rotate(${(-degrees * 0.35).toFixed(1)}deg)`;
+      el.style.opacity = clamp(1 - distance * 0.35, 0.22, 1).toFixed(3);
+      el.style.zIndex = distance < 0.45 ? 20 : Math.round(10 - distance);
+    });
+  };
+  const placeRef = useRef(place);
+  placeRef.current = place;
+
+  // The wheel eases after the scroll; the loop sleeps once it has caught up
+  const tick = (now) => {
+    const m = motion.current;
+    const dt = Math.min(50, now - m.last);
+    m.last = now;
+    const settled = Math.abs(m.target - m.current) < 0.001;
+    m.current = settled ? m.target : m.current + (m.target - m.current) * (1 - Math.exp(-dt / 60));
+    placeRef.current(m.current);
+    m.raf = settled ? 0 : requestAnimationFrame(tick);
+  };
+
+  usePinProgress(trackRef, stageRef, (p) => {
+    const m = motion.current;
+    m.target = p * (numArticles - 1);
+    if (!m.raf) {
+      m.last = performance.now();
+      m.raf = requestAnimationFrame(tick);
+    }
   });
 
   useEffect(() => {
-    activeIndexRef.current = activeIndex;
-  }, [activeIndex]);
-
-  // Cache resize to avoid window.innerWidth layout reads in render loop
+    placeRef.current(motion.current.current);
+  }, [radius]);
   useEffect(() => {
-    const handleResize = () => {
-      const mobile = window.innerWidth < 1024;
-      setIsMobile(mobile);
-      isMobileRef.current = mobile;
+    const m = motion.current;
+    return () => {
+      cancelAnimationFrame(m.raf);
+      m.raf = 0;
     };
-    handleResize();
-    window.addEventListener('resize', handleResize, { passive: true });
-    return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // Jump smoothly to specific article along the scroll track
-  const jumpToArticle = useCallback((index) => {
-    const nextIdx = clamp(index, 0, numArticles - 1);
-    setActiveIndex(nextIdx);
-    activeIndexRef.current = nextIdx;
-    animStateRef.current.targetPos = nextIdx;
-
-    if (!trackRef.current) return;
-    const rect = trackRef.current.getBoundingClientRect();
-    const trackTop = rect.top + window.scrollY;
-    const scrollableDist = rect.height - window.innerHeight;
-    const stickyOffset = window.innerWidth >= 640 ? 96 : 80;
-
-    const targetProgress = nextIdx / (numArticles - 1);
-    const targetY = trackTop - stickyOffset + targetProgress * scrollableDist;
-
-    window.scrollTo({
-      top: Math.round(targetY),
-      behavior: 'smooth',
-    });
-  }, [numArticles]);
-
-  // Main 120fps direct GPU-accelerated RAF Loop (Zero React re-render & zero querySelector overhead!)
-  useEffect(() => {
-    let animId = null;
-    let isIntersecting = true;
-    let isLoopRunning = false;
-    let scrollScheduled = false;
-
-    // Cache DOM nodes once on mount to eliminate querySelector from 120fps render loop
-    itemNodeCache.current = itemRefs.current.map((el) => {
-      if (!el) return null;
-      return {
-        numBadge: el.querySelector('.item-num-badge'),
-        tagBadge: el.querySelector('.item-tag-badge'),
-        titleEl: el.querySelector('.item-title'),
-        dotEl: el.querySelector('.item-dot'),
-      };
-    });
-
-    const startLoop = () => {
-      if (!isLoopRunning && isIntersecting) {
-        isLoopRunning = true;
-        cancelAnimationFrame(animId);
-        animId = requestAnimationFrame(renderLoop);
-      }
-    };
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        isIntersecting = entry.isIntersecting;
-        if (isIntersecting) {
-          updateScrollTarget();
-          startLoop();
-        } else {
-          isLoopRunning = false;
-          cancelAnimationFrame(animId);
-        }
-      },
-      { threshold: 0.01, rootMargin: '300px 0px 300px 0px' }
-    );
-
-    if (trackRef.current) {
-      observer.observe(trackRef.current);
-    }
-
-    const updateScrollTarget = () => {
-      if (!isIntersecting || !trackRef.current) return;
-      const rect = trackRef.current.getBoundingClientRect();
-      const windowHeight = window.innerHeight;
-      const trackHeight = rect.height;
-      const scrollableDist = trackHeight - windowHeight;
-      if (scrollableDist <= 0) return;
-
-      const stickyOffset = window.innerWidth >= 640 ? 96 : 80;
-      const currentScroll = stickyOffset - rect.top;
-      const rawProgress = currentScroll / scrollableDist;
-      const p = clamp(rawProgress, 0, 1);
-
-      // Target position along the wheel: exactly 0 to (numArticles - 1)
-      animStateRef.current.targetPos = p * (numArticles - 1);
-      startLoop();
-    };
-
-    const handleScroll = () => {
-      if (!scrollScheduled) {
-        scrollScheduled = true;
-        requestAnimationFrame(() => {
-          scrollScheduled = false;
-          updateScrollTarget();
-        });
-      }
-    };
-
-    const renderLoop = () => {
-      if (!isIntersecting) {
-        isLoopRunning = false;
-        return;
-      }
-
-      const state = animStateRef.current;
-      const diff = state.targetPos - state.currentPos;
-
-      // Snappy, responsive follow with tight settling (0 lag, 0 drag)
-      if (Math.abs(diff) < 0.001) {
-        state.currentPos = state.targetPos;
-        isLoopRunning = false;
-      } else {
-        state.currentPos += diff * 0.28; // Snappy 0.28 lerp for immediate response without dragging
-      }
-
-      const currentPos = state.currentPos;
-      const activeIdx = clamp(Math.round(currentPos), 0, numArticles - 1);
-      setActiveIndex((prev) => (prev !== activeIdx ? activeIdx : prev));
-
-      const wRadius = isMobileRef.current ? 320 : 420;
-      const aStepDeg = isMobileRef.current ? 22 : 24;
-
-      // Direct DOM transforms with zero querySelector calls
-      for (let i = 0; i < numArticles; i++) {
-        const el = itemRefs.current[i];
-        if (!el) continue;
-
-        const relPos = i - currentPos;
-        const absRel = Math.abs(relPos);
-        const isVisible = absRel < 2.5;
-
-        if (!isVisible) {
-          if (el.style.visibility !== 'hidden') {
-            el.style.visibility = 'hidden';
-            el.style.opacity = '0';
-          }
-          continue;
-        }
-
-        const angleDeg = relPos * aStepDeg;
-        const angleRad = (angleDeg * Math.PI) / 180;
-        const y = Math.sin(angleRad) * wRadius;
-        const x = (1 - Math.cos(angleRad)) * 140;
-
-        const isCenter = absRel < 0.45;
-        const scale = clamp(1.04 - absRel * 0.11, 0.74, 1.04);
-        const opacity = clamp(1.0 - absRel * 0.35, 0.22, 1.0);
-
-        el.style.visibility = 'visible';
-        el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)}) rotate(${-(angleDeg * 0.35).toFixed(1)}deg)`;
-        el.style.opacity = opacity.toFixed(3);
-        el.style.zIndex = isCenter ? '20' : String(Math.round(10 - absRel));
-
-        // Cached DOM node updates - 0 querySelector calls!
-        const cached = itemNodeCache.current[i];
-        if (el._wasCenter !== isCenter) {
-          el._wasCenter = isCenter;
-          if (cached) {
-            if (isCenter) {
-              el.style.color = '#16283d';
-              if (cached.numBadge) {
-                cached.numBadge.className = 'item-num-badge w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center font-mono font-black text-xs sm:text-sm shrink-0 transition-all duration-300 bg-hospital-primary text-white shadow-md ring-4 ring-blue-500/15 scale-105';
-              }
-              if (cached.titleEl) {
-                cached.titleEl.className = 'item-title text-base sm:text-lg lg:text-xl font-black font-sans tracking-tight truncate transition-all duration-300 text-hospital-primary scale-[1.01]';
-              }
-              if (cached.tagBadge) {
-                cached.tagBadge.className = `item-tag-badge text-[10px] sm:text-[11px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full transition-all duration-300 font-sans shadow-2xs ${HEALTH_ARTICLES[i].theme.badgeBg} border`;
-              }
-              if (cached.dotEl) cached.dotEl.style.opacity = '1';
-            } else {
-              el.style.color = '#94a3b8';
-              if (cached.numBadge) {
-                cached.numBadge.className = 'item-num-badge w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center font-mono font-black text-xs sm:text-sm shrink-0 transition-all duration-300 bg-white border-2 border-slate-200 text-slate-400 hover:border-slate-300';
-              }
-              if (cached.titleEl) {
-                cached.titleEl.className = 'item-title text-base sm:text-lg lg:text-xl font-black font-sans tracking-tight truncate transition-all duration-300 text-slate-400 hover:text-slate-600';
-              }
-              if (cached.tagBadge) {
-                cached.tagBadge.className = 'item-tag-badge text-[10px] sm:text-[11px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full transition-all duration-300 font-sans shadow-2xs bg-slate-100 text-slate-400 border border-slate-200/60';
-              }
-              if (cached.dotEl) cached.dotEl.style.opacity = '0';
-            }
-          }
-        }
-      }
-
-      if (isLoopRunning) {
-        animId = requestAnimationFrame(renderLoop);
-      }
-    };
-
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    window.addEventListener('resize', handleScroll, { passive: true });
-    updateScrollTarget();
-    startLoop();
-
-    return () => {
-      cancelAnimationFrame(animId);
-      observer.disconnect();
-      window.removeEventListener('scroll', handleScroll);
-      window.removeEventListener('resize', handleScroll);
-    };
-  }, [numArticles]);
-
-  const activeArticle = HEALTH_ARTICLES[activeIndex] || HEALTH_ARTICLES[0];
+  const jumpToArticle = (index) => scrollToPin(trackRef.current, stageRef.current, index / (numArticles - 1));
 
   return (
     <section
@@ -429,27 +295,23 @@ export default function HealthLibraryRotateCarousel({ onReadArticle }) {
       {/* Pinned Sticky Stage under Navigation */}
       <div
         ref={stageRef}
-        className="sticky top-20 sm:top-24 h-[calc(100vh-80px)] sm:h-[calc(100vh-96px)] flex items-center justify-center overflow-hidden select-none bg-gradient-to-b from-[#fdfefe] via-[#f8fafd] to-[#f0f4f9] border-y border-slate-200/80"
+        className="pin-stage flex flex-col gap-4 sm:gap-6 pt-3 sm:pt-5 overflow-hidden select-none bg-gradient-to-b from-[#fdfefe] via-[#f8fafd] to-[#f0f4f9] border-y border-slate-200/80"
       >
         {/* Ambient Depth Accents */}
-        <div className="absolute top-1/4 -left-36 w-96 h-96 bg-blue-100/40 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-1/4 -right-36 w-96 h-96 bg-rose-100/35 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute top-1/4 -left-36 w-96 h-96 text-blue-100/40 glow pointer-events-none" />
+        <div className="absolute bottom-1/4 -right-36 w-96 h-96 text-rose-100/35 glow pointer-events-none" />
 
-        {/* Content Container */}
-        <div className="relative w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex flex-col justify-center pt-2 sm:pt-4 pb-6 sm:pb-8">
-          
-          {/* Section Header */}
-          <div className="w-full flex items-center justify-between mb-5 sm:mb-7 md:mb-8 shrink-0 z-20">
-            <div>
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200/90 text-hospital-azure text-xs font-black tracking-widest uppercase mb-2 shadow-2xs font-sans">
-                <BookOpen className="w-3.5 h-3.5 text-hospital-azure animate-pulse" />
-                <span>Clinical Guidance • Health Library</span>
-              </div>
-              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-hospital-primary tracking-tight font-sans">
-                Health library
-              </h2>
-            </div>
-
+        <LibraryHeader>
+              <button
+                onClick={() => {
+                  const el = document.getElementById('visit-us-section');
+                  if (el) el.scrollIntoView({ behavior: 'smooth' });
+                }}
+                className="group inline-flex whitespace-nowrap items-center gap-1.5 sm:gap-2 px-4 py-2.5 sm:px-5 rounded-full border border-slate-200/90 hover:border-hospital-azure bg-white text-slate-800 hover:text-hospital-azure font-bold text-[11px] sm:text-xs uppercase tracking-wider shadow-xs hover:shadow-md transition-all duration-300 cursor-pointer font-sans"
+              >
+                <span><span className="hidden sm:inline">Browse All Guides</span><span className="sm:hidden">All Guides</span></span>
+                <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform text-hospital-azure" />
+              </button>
             {/* Stepper Controls on Desktop */}
             <div className="hidden sm:flex items-center gap-2">
               <button
@@ -469,34 +331,23 @@ export default function HealthLibraryRotateCarousel({ onReadArticle }) {
                 <ChevronDown className="w-5 h-5" />
               </button>
             </div>
-          </div>
 
+        </LibraryHeader>
+
+        <FitBox>
+        <div className="relative w-full max-w-[calc(80rem*var(--fit,1))] mx-auto px-4 sm:px-6 lg:px-8">
           {/* =============================================================
               MAIN ROTATE CAROUSEL CONTAINER (Framer Rotate Carousel Style)
               Left: Rotating radial text/prompt wheel
               Right: Synced dynamic editorial visual & card
               ============================================================= */}
-          <div className="relative w-full h-[520px] sm:h-[510px] md:h-[530px] flex flex-col lg:flex-row items-center justify-between gap-3 lg:gap-10 rounded-[28px] sm:rounded-[36px] bg-white/90 backdrop-blur-sm border border-slate-200/80 p-4 sm:p-8 md:p-10 shadow-[0_22px_55px_-12px_rgba(15,23,42,0.08)] overflow-hidden">
+          <div className="relative w-full h-[550px] sm:h-[610px] lg:h-[530px] flex flex-col lg:flex-row items-center justify-between gap-3 lg:gap-10 rounded-[28px] sm:rounded-[36px] bg-white/95 border border-slate-200/80 p-4 sm:p-8 md:p-10 shadow-[0_22px_55px_-12px_rgba(15,23,42,0.08)] overflow-hidden">
             
-            {/* View all articles corner button */}
-            <div className="absolute top-4 right-4 sm:top-6 sm:right-6 md:top-8 md:right-8 z-30">
-              <button
-                onClick={() => {
-                  const el = document.getElementById('visit-us-section');
-                  if (el) el.scrollIntoView({ behavior: 'smooth' });
-                }}
-                className="group inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-5 sm:py-2.5 rounded-full border border-slate-200/90 hover:border-hospital-azure bg-white text-slate-800 hover:text-hospital-azure font-bold text-[11px] sm:text-xs uppercase tracking-wider shadow-xs hover:shadow-md transition-all duration-300 cursor-pointer font-sans"
-              >
-                <span><span className="hidden sm:inline">Browse All Guides</span><span className="sm:hidden">All Guides</span></span>
-                <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform text-hospital-azure" />
-              </button>
-            </div>
-
             {/* =============================================================
                 COLUMN 1: SCROLL-DRIVEN RADIAL TEXT / TOPIC WHEEL
                 Topics fan along a circular arc, smoothly rotating into center focus
                 ============================================================= */}
-            <div className="relative w-full lg:w-[46%] h-[160px] sm:h-[220px] lg:h-full flex items-center overflow-visible select-none">
+            <div className="relative w-full lg:w-[46%] h-[150px] sm:h-[220px] lg:h-full flex items-center overflow-hidden lg:overflow-visible select-none">
               
               {/* Virtual Center Stage where radial text items rotate */}
               <div className="relative w-full h-full flex items-center">
@@ -510,7 +361,7 @@ export default function HealthLibraryRotateCarousel({ onReadArticle }) {
                       ref={(el) => (itemRefs.current[index] = el)}
                       onClick={() => jumpToArticle(index)}
                       className={cn(
-                        'absolute left-0 top-1/2 -translate-y-1/2 w-full pr-4 py-2 cursor-pointer flex items-center gap-3.5 transition-colors will-change-transform',
+                        'absolute left-0 top-1/2 w-full px-2 py-2 cursor-pointer flex items-center gap-3.5 will-change-transform',
                         isCenter ? 'text-hospital-primary' : 'text-slate-400 hover:text-slate-600'
                       )}
                     >
@@ -532,7 +383,7 @@ export default function HealthLibraryRotateCarousel({ onReadArticle }) {
                           {/* PERFECT CATEGORY BADGE */}
                           <span
                             className={cn(
-                              'item-tag-badge text-[10px] sm:text-[11px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full transition-all duration-300 font-sans shadow-2xs',
+                              'item-tag-badge text-[10px] sm:text-[11px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full transition-colors duration-300 font-sans whitespace-nowrap',
                               isCenter
                                 ? `${article.theme.badgeBg} border`
                                 : 'bg-slate-100 text-slate-400 border border-slate-200/60'
@@ -540,7 +391,7 @@ export default function HealthLibraryRotateCarousel({ onReadArticle }) {
                           >
                             {article.tag}
                           </span>
-                          <span className="text-[10px] sm:text-xs font-semibold text-slate-400">
+                          <span className="text-[10px] sm:text-xs font-semibold text-slate-400 whitespace-nowrap">
                             • {article.readTime}
                           </span>
                         </div>
@@ -575,16 +426,34 @@ export default function HealthLibraryRotateCarousel({ onReadArticle }) {
                 COLUMN 2: SYNCED DYNAMIC EDITORIAL CARD & VISUAL
                 Automatically cross-fades and scales with entrance animations
                 ============================================================= */}
-            <div className="w-full lg:w-[50%] h-[320px] sm:h-[300px] lg:h-full flex items-center justify-center z-20">
+            <div className="w-full lg:w-[50%] h-[345px] sm:h-[310px] lg:h-full flex items-center justify-center z-20">
               
               <div
                 key={`card-${activeArticle.id}`}
                 className="w-full h-full rounded-2xl sm:rounded-3xl bg-slate-50/90 border border-slate-200/90 p-4 sm:p-7 md:p-8 flex flex-col justify-between shadow-xs relative overflow-hidden transition-all duration-300 animate-fadeIn"
               >
+                <ArticleContent article={activeArticle} onReadArticle={onReadArticle} />
+              </div>
+
+            </div>
+
+          </div>
+
+        </div>
+        </FitBox>
+
+      </div>
+    </section>
+  );
+}
+
+function ArticleContent({ article, onReadArticle }) {
+  return (
+    <>
                 {/* Subtle Ambient Background Hue */}
                 <div
-                  style={{ backgroundColor: activeArticle.theme.accent }}
-                  className="absolute -right-20 -top-20 w-52 h-52 rounded-full opacity-10 blur-3xl pointer-events-none"
+                  style={{ background: `radial-gradient(closest-side, ${article.theme.accent}, transparent)` }}
+                  className="absolute -right-28 -top-28 w-72 h-72 opacity-15 pointer-events-none"
                 />
 
                 {/* Top Section: Category Badge + Specialist Badge */}
@@ -593,36 +462,36 @@ export default function HealthLibraryRotateCarousel({ onReadArticle }) {
                     <span
                       className={cn(
                         'text-[10px] sm:text-xs font-black uppercase tracking-wider px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full border shadow-2xs font-sans',
-                        activeArticle.theme.badgeBg
+                        article.theme.badgeBg
                       )}
                     >
-                      {activeArticle.tag}
+                      {article.tag}
                     </span>
 
                     <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold text-slate-500 font-sans">
                       <Clock className="w-3.5 h-3.5 text-slate-400" />
-                      <span>{activeArticle.readTime}</span>
+                      <span>{article.readTime}</span>
                     </span>
                   </div>
 
                   {/* Headline & Subtitle */}
-                  <h3 className="text-lg sm:text-2xl md:text-3xl font-black text-hospital-primary tracking-tight mb-1 sm:mb-2 font-sans leading-tight">
-                    {activeArticle.title}
+                  <h3 className="text-lg sm:text-2xl xl:text-3xl font-black text-hospital-primary tracking-tight mb-1 sm:mb-2 font-sans leading-tight">
+                    {article.title}
                   </h3>
                   <p className="text-slate-600 text-xs sm:text-sm leading-relaxed mb-2 sm:mb-4 max-w-xl font-sans line-clamp-2">
-                    {activeArticle.subtitle}
+                    {article.subtitle}
                   </p>
                 </div>
 
                 {/* Middle: Clinical Highlights Grid */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2 my-1 sm:my-2 bg-white rounded-xl sm:rounded-2xl p-2 sm:p-3 border border-slate-200/70 shadow-2xs">
-                  {activeArticle.highlights.slice(0, 4).map((h, i) => (
+                  {article.highlights.slice(0, 4).map((h, i) => (
                     <div key={i} className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-bold text-slate-700 font-sans">
                       <CheckCircle2
-                        style={{ color: activeArticle.theme.accent }}
+                        style={{ color: article.theme.accent }}
                         className="w-3.5 h-3.5 shrink-0"
                       />
-                      <span className="truncate">{h}</span>
+                      <span className="leading-snug">{h}</span>
                     </div>
                   ))}
                 </div>
@@ -634,20 +503,20 @@ export default function HealthLibraryRotateCarousel({ onReadArticle }) {
                       <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-600" />
                     </div>
                     <div>
-                      <div className="text-[11px] sm:text-xs font-black text-hospital-primary truncate font-sans">
-                        {activeArticle.specialist}
+                      <div className="text-[11px] sm:text-xs font-black text-hospital-primary font-sans">
+                        {article.specialist}
                       </div>
-                      <div className="text-[9px] sm:text-[10px] font-bold text-slate-400 truncate font-sans">
-                        {activeArticle.role}
+                      <div className="text-[9px] sm:text-[10px] font-bold text-slate-400 font-sans">
+                        {article.role}
                       </div>
                     </div>
                   </div>
 
                   <button
-                    onClick={() => onReadArticle?.(activeArticle)}
+                    onClick={() => onReadArticle?.(article)}
                     className={cn(
-                      'group inline-flex items-center justify-center gap-1.5 sm:gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-full text-[11px] sm:text-xs font-black uppercase tracking-wider transition-all duration-300 shadow-md hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] cursor-pointer font-sans self-start sm:self-auto',
-                      activeArticle.theme.btnBg
+                      'group inline-flex items-center justify-center gap-1.5 sm:gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-full whitespace-nowrap shrink-0 text-[11px] sm:text-xs font-black uppercase tracking-wider transition-all duration-300 shadow-md hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] cursor-pointer font-sans self-start sm:self-auto',
+                      article.theme.btnBg
                     )}
                   >
                     <span>Read Full Guide</span>
@@ -655,15 +524,6 @@ export default function HealthLibraryRotateCarousel({ onReadArticle }) {
                   </button>
                 </div>
 
-              </div>
-
-            </div>
-
-          </div>
-
-        </div>
-
-      </div>
-    </section>
+    </>
   );
 }

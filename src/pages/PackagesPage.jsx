@@ -104,7 +104,7 @@ export default function PackagesPage() {
           Header Banner with ScrollReveal
           ------------------------------------------------------------- */}
       <section className="relative pt-32 sm:pt-40 pb-20 sm:pb-28 bg-gradient-to-b from-white via-slate-50/60 to-white border-b border-slate-200/80 overflow-hidden">
-        <div className="absolute top-0 left-1/4 w-96 h-96 bg-rose-100/35 rounded-full blur-3xl pointer-events-none"></div>
+        <div className="absolute top-0 left-1/4 w-96 h-96 text-rose-100/35 glow pointer-events-none"></div>
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-10 max-w-3xl">
           <ScrollReveal direction="up" distance={24} duration={600}>
@@ -144,7 +144,7 @@ export default function PackagesPage() {
           3 Main Concierge Packages with Staggered ScrollReveal
           ------------------------------------------------------------- */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 sm:py-28">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 sm:gap-10 items-stretch">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 sm:gap-10 items-stretch">
           {packageList.map((pkg, idx) => (
             <ScrollReveal
               key={pkg.id}

@@ -59,8 +59,25 @@ export default function PinpointMap({
 
   useEffect(() => {
     let isCancelled = false;
+    let loaded = false;
+    let stopWaiting = () => {};
 
-    loadMapLibre()
+    // The map library is large, so it only loads when the map is about to be seen
+    const nearView = new Promise((resolve) => {
+      const observer = new IntersectionObserver(
+        ([entry]) => {
+          if (!entry.isIntersecting) return;
+          observer.disconnect();
+          resolve();
+        },
+        { rootMargin: '800px 0px' }
+      );
+      observer.observe(containerRef.current);
+      stopWaiting = () => observer.disconnect();
+    });
+
+    nearView
+      .then(loadMapLibre)
       .then((maplibregl) => {
         if (isCancelled || !containerRef.current) return;
 
@@ -82,6 +99,7 @@ export default function PinpointMap({
 
         map.on('load', () => {
           if (isCancelled) return;
+          loaded = true;
           setMapLoaded(true);
 
           // Add custom HTML marker matching Framer Pinpoint Map
@@ -146,7 +164,7 @@ export default function PinpointMap({
         });
 
         map.on('error', () => {
-          if (!isCancelled) setLoadError(true);
+          if (!isCancelled && !loaded) setLoadError(true); // one missing tile is no reason to drop the map
         });
       })
       .catch((err) => {
@@ -156,6 +174,7 @@ export default function PinpointMap({
 
     return () => {
       isCancelled = true;
+      stopWaiting();
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
@@ -205,11 +224,11 @@ export default function PinpointMap({
       `}</style>
 
       {/* MapLibre WebGL Canvas Container */}
-      <div ref={containerRef} className="w-full h-full block" />
+      <div ref={containerRef} className={`w-full h-full ${loadError ? 'hidden' : 'block'}`} />
 
       {/* Fallback / Loading Skeleton */}
       {!mapLoaded && !loadError && (
-        <div className="absolute inset-0 bg-slate-900/90 backdrop-blur-md flex flex-col items-center justify-center gap-3 z-10 pointer-events-none">
+        <div className="absolute inset-0 bg-slate-900/95 flex flex-col items-center justify-center gap-3 z-10 pointer-events-none">
           <div className="w-8 h-8 rounded-full border-2 border-pink-400 border-t-transparent animate-spin" />
           <span className="text-xs font-semibold text-slate-300">Loading Pinpoint Map...</span>
         </div>
@@ -251,18 +270,18 @@ export default function PinpointMap({
           onClick={handleRecenter}
           title="Recenter Hospital"
           aria-label="Recenter Hospital"
-          className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/95 hover:bg-white text-slate-700 hover:text-slate-900 flex items-center justify-center shadow-lg border border-slate-200/80 transition-all active:scale-95"
+          className="w-10 h-10 sm:w-9 sm:h-9 rounded-xl bg-white/95 hover:bg-white text-slate-700 hover:text-slate-900 flex items-center justify-center shadow-lg border border-slate-200/80 transition-all active:scale-95"
         >
           <Compass className="w-4 h-4 text-[#e64394]" />
         </button>
 
         {/* Zoom Stack (+ / -) */}
-        <div className="flex flex-col rounded-xl bg-white/95 backdrop-blur-md overflow-hidden shadow-lg border border-slate-200/80">
+        <div className="flex flex-col rounded-xl bg-white/95 overflow-hidden shadow-lg border border-slate-200/80">
           <button
             onClick={handleZoomIn}
             title="Zoom in"
             aria-label="Zoom in"
-            className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center text-slate-700 hover:text-slate-900 hover:bg-slate-50 transition-colors border-b border-slate-200/60 active:bg-slate-100"
+            className="w-10 h-10 sm:w-9 sm:h-9 flex items-center justify-center text-slate-700 hover:text-slate-900 hover:bg-slate-50 transition-colors border-b border-slate-200/60 active:bg-slate-100"
           >
             <Plus className="w-4 h-4" />
           </button>
@@ -270,7 +289,7 @@ export default function PinpointMap({
             onClick={handleZoomOut}
             title="Zoom out"
             aria-label="Zoom out"
-            className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center text-slate-700 hover:text-slate-900 hover:bg-slate-50 transition-colors active:bg-slate-100"
+            className="w-10 h-10 sm:w-9 sm:h-9 flex items-center justify-center text-slate-700 hover:text-slate-900 hover:bg-slate-50 transition-colors active:bg-slate-100"
           >
             <Minus className="w-4 h-4" />
           </button>
@@ -279,7 +298,7 @@ export default function PinpointMap({
       </div>
 
       {/* Floating Bottom Card Tag with Hospital Address info */}
-      <div className="absolute bottom-3.5 left-3.5 sm:bottom-4 sm:left-4 z-20 pointer-events-auto hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900/80 backdrop-blur-md border border-white/10 text-white shadow-lg">
+      <div className="absolute bottom-3.5 left-3.5 sm:bottom-4 sm:left-4 z-20 pointer-events-auto hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900/85 border border-white/10 text-white shadow-lg">
         <MapPin className="w-3.5 h-3.5 text-[#e64394] shrink-0" />
         <span className="text-[11px] font-medium text-slate-200 tracking-tight">
           Khammam, Telangana – 507001

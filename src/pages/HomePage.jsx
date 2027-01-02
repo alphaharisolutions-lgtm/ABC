@@ -52,8 +52,7 @@ export default function HomePage({ onSelectService, onAppointmentSuccess }) {
       {/* -------------------------------------------------------------
           1. HERO SECTION (STRICTLY PRESERVED 100%)
           Contains "Empowering Care" single-line headline with animation,
-          concentric womb orbit with embryo.mp4 & 9 month baby images,
-          and light maternal background contours.
+          and the scroll-driven walk of a mother from week 4 to week 40.
           ------------------------------------------------------------- */}
       <Hero />
 
@@ -63,13 +62,13 @@ export default function HomePage({ onSelectService, onAppointmentSuccess }) {
       <section className="pt-20 pb-12 relative overflow-x-clip bg-gradient-to-b from-white via-slate-50/60 to-white border-y border-slate-200/60">
         
         {/* Subtle Ambient Background Lighting */}
-        <div className="absolute top-1/2 -left-32 w-96 h-96 bg-blue-100/40 rounded-full blur-3xl pointer-events-none"></div>
-        <div className="absolute top-1/3 -right-32 w-96 h-96 bg-rose-100/30 rounded-full blur-3xl pointer-events-none"></div>
+        <div className="absolute top-1/2 -left-32 w-96 h-96 text-blue-100/40 glow pointer-events-none"></div>
+        <div className="absolute top-1/3 -right-32 w-96 h-96 text-rose-100/30 glow pointer-events-none"></div>
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           
           <ScrollReveal direction="up" distance={16} duration={350}>
-            <div className="text-center max-w-2xl mx-auto mb-16">
+            <div className="text-center max-w-2xl mx-auto mb-8 sm:mb-16">
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50/90 border border-blue-200/70 text-hospital-azure text-xs font-black tracking-widest uppercase mb-4 shadow-xs">
                 <span className="w-1.5 h-1.5 rounded-full bg-hospital-azure animate-pulse"></span>
                 Continuum of Care
@@ -134,10 +133,10 @@ export default function HomePage({ onSelectService, onAppointmentSuccess }) {
       <section id="visit-us-section" className="py-16 sm:py-24 bg-white border-t border-slate-100">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           
-          <ScrollReveal direction="zoom" distance={18} duration={420}>
+          <ScrollReveal direction="up" distance={18} duration={420}>
             <div className="bg-gradient-to-br from-[#0b1626] via-[#10223b] to-[#16283d] rounded-[32px] sm:rounded-4xl p-6 sm:p-10 lg:p-12 text-white relative overflow-hidden shadow-2xl border border-white/10">
               
-              <div className="absolute -right-20 -bottom-20 w-[500px] h-[500px] rounded-full bg-blue-600/10 blur-3xl pointer-events-none"></div>
+              <div className="absolute -right-20 -bottom-20 w-[500px] h-[500px] text-blue-600/10 glow pointer-events-none"></div>
 
               {/* 2-Column Responsive Layout: Left Details, Right Pinpoint Map */}
               <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
@@ -219,8 +218,8 @@ export default function HomePage({ onSelectService, onAppointmentSuccess }) {
 
       {/* Article Detail Modal */}
       {selectedArticle && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-8 shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70">
+          <div className="bg-white rounded-3xl max-w-lg w-full max-h-full overflow-y-auto p-6 sm:p-8 shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 duration-200">
             <span className="inline-block px-3 py-1 rounded-full text-xs font-black bg-blue-50 text-hospital-azure mb-3 uppercase tracking-wider">
               {selectedArticle.tag}
             </span>

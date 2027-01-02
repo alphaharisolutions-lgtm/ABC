@@ -17,7 +17,7 @@ import AboutPage from './pages/AboutPage';
 import ContactPage from './pages/ContactPage';
 
 function AppContent() {
-  const { currentPath } = useNavigation();
+  const { currentPath, navigate } = useNavigation();
   const [selectedService, setSelectedService] = useState(null);
   const [showToast, setShowToast] = useState(false);
 
@@ -78,8 +78,7 @@ function AppContent() {
           onClose={() => setSelectedService(null)}
           onBookAppointment={() => {
             setSelectedService(null);
-            const el = document.getElementById('lets-talk');
-            if (el) el.scrollIntoView({ behavior: 'smooth' });
+            navigate('/contact');
           }}
         />
       )}

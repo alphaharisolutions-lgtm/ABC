@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   ShieldCheck,
@@ -12,6 +12,8 @@ import {
   ChevronRight
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { scrollToPin, usePinProgress, useMediaQuery, useShortScreen } from '@/lib/pin';
+import FitBox from './FitBox';
 
 export const HEALTH_PACKAGES = [
   {
@@ -88,140 +90,67 @@ export const HEALTH_PACKAGES = [
   },
 ];
 
-function clamp(v, min, max) {
-  return Math.min(Math.max(v, min), max);
-}
-
 // Fixed milestones along the curve for Package 1, 2, 3, 4
 const MILESTONE_FRACTIONS = [0.12, 0.38, 0.64, 0.90];
 
+// The arc, drawn to fit its column: a slimmer one on phones so the numbers stay readable
+const ARC = {
+  phone: { viewBox: '0 0 56 340', path: 'M 12 16 C 46 90, 46 250, 12 324', dot: 11, active: 14, ring: 18, text: 9, activeText: 10, line: 4 },
+  wide: { viewBox: '0 0 260 540', path: 'M 50 35 C 240 120, 240 420, 50 505', dot: 18, active: 25, ring: 32, text: 11, activeText: 14, line: 6 },
+};
+
 export default function PackagesScrollServices({ onNavigate }) {
+  return useShortScreen() ? <PackagesList onNavigate={onNavigate} /> : <PinnedPackages onNavigate={onNavigate} />;
+}
+
+function PackagesHeader() {
+  return (
+    <div className="relative w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="short:hidden inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200/90 text-hospital-azure text-[11px] sm:text-xs font-black tracking-wider sm:tracking-widest uppercase mb-2 whitespace-nowrap">
+        <Sparkles className="w-3.5 h-3.5 text-hospital-azure" />
+        <span>Value-Assured Care Packages<span className="hidden sm:inline"> • Guided Arc</span></span>
+      </div>
+      <h2 className="text-2xl sm:text-4xl lg:text-5xl font-black text-hospital-primary tracking-tight">
+        Health packages
+      </h2>
+    </div>
+  );
+}
+
+function PackagesList({ onNavigate }) {
+  return (
+    <section className="py-12 bg-gradient-to-b from-[#fcfdfd] to-[#eff4f9] border-y border-slate-200/80">
+      <PackagesHeader />
+      <div className="mt-6 px-4 grid grid-cols-2 gap-4">
+        {HEALTH_PACKAGES.map((pkg) => (
+          <div key={pkg.id} className="rounded-[28px] bg-[#f8f9fa] border border-slate-200/90 p-6">
+            <PackageContent pkg={pkg} onNavigate={onNavigate} />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function PinnedPackages({ onNavigate }) {
   const trackRef = useRef(null);
   const stageRef = useRef(null);
   const pathRef = useRef(null);
-
   const [activeIndex, setActiveIndex] = useState(0);
-  const [isMobile, setIsMobile] = useState(false);
-  const [pathLength, setPathLength] = useState(620);
-
-  // Positions of milestone circles (01, 02, 03, 04) along the curved arc
-  const [milestonePoints, setMilestonePoints] = useState([
-    { x: 92, y: 88 },
-    { x: 198, y: 202 },
-    { x: 198, y: 338 },
-    { x: 92, y: 452 },
-  ]);
-
-  const activeIndexRef = useRef(0);
+  const [arcMeasure, setArcMeasure] = useState(null);
   const numPackages = HEALTH_PACKAGES.length;
+  const arc = useMediaQuery('(max-width: 639px)') ? ARC.phone : ARC.wide;
 
-  // Exact C-shaped curved arc SVG Path
-  const arcPathD = "M 50 35 C 240 120, 240 420, 50 505";
+  // Where the numbered stops sit on the arc
+  useLayoutEffect(() => {
+    const length = pathRef.current.getTotalLength();
+    setArcMeasure({ length, points: MILESTONE_FRACTIONS.map((f) => pathRef.current.getPointAtLength(length * f)) });
+  }, [arc]);
 
-  useEffect(() => {
-    activeIndexRef.current = activeIndex;
-  }, [activeIndex]);
+  usePinProgress(trackRef, stageRef, (p) => setActiveIndex(p < 0.25 ? 0 : p < 0.55 ? 1 : p < 0.85 ? 2 : 3));
+  const jumpToPackage = (index) => scrollToPin(trackRef.current, stageRef.current, [0.05, 0.4, 0.7, 0.95][index]);
 
-  useEffect(() => {
-    const handleResize = () => {
-      setIsMobile(window.innerWidth < 1024);
-    };
-    handleResize();
-    window.addEventListener('resize', handleResize, { passive: true });
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
-  // Compute exact pixel length & milestone points on the SVG path
-  useEffect(() => {
-    if (pathRef.current) {
-      try {
-        const total = pathRef.current.getTotalLength();
-        if (total > 0) {
-          setPathLength(total);
-          const pts = MILESTONE_FRACTIONS.map((frac) => {
-            const p = pathRef.current.getPointAtLength(total * frac);
-            return { x: Math.round(p.x), y: Math.round(p.y) };
-          });
-          setMilestonePoints(pts);
-        }
-      } catch (e) {
-        // Fallback already provided in state
-      }
-    }
-  }, []);
-
-  // Jump smoothly to a specific package along the scroll track
-  const jumpToPackage = useCallback((index) => {
-    const nextIdx = clamp(index, 0, numPackages - 1);
-    setActiveIndex(nextIdx);
-    activeIndexRef.current = nextIdx;
-
-    if (!trackRef.current) return;
-    const rect = trackRef.current.getBoundingClientRect();
-    const trackTop = rect.top + window.scrollY;
-    const scrollableDist = rect.height - window.innerHeight;
-    const stickyOffset = window.innerWidth >= 640 ? 96 : 80;
-
-    const targetProgress = nextIdx / (numPackages - 1);
-    const targetY = trackTop - stickyOffset + targetProgress * scrollableDist;
-
-    window.scrollTo({
-      top: Math.max(0, targetY),
-      behavior: 'smooth',
-    });
-  }, [numPackages]);
-
-  // Smooth scroll-driven active package tracking
-  useEffect(() => {
-    let animId;
-    let isIntersecting = true;
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        isIntersecting = entry.isIntersecting;
-      },
-      { threshold: 0.01, rootMargin: '300px 0px 300px 0px' }
-    );
-
-    if (trackRef.current) {
-      observer.observe(trackRef.current);
-    }
-
-    const updateActivePackage = () => {
-      if (!isIntersecting || !trackRef.current) return;
-      const rect = trackRef.current.getBoundingClientRect();
-      const windowHeight = window.innerHeight;
-      const trackHeight = rect.height;
-      const scrollableDist = trackHeight - windowHeight;
-      if (scrollableDist <= 0) return;
-
-      const stickyOffset = window.innerWidth >= 640 ? 96 : 80;
-      const currentScroll = stickyOffset - rect.top;
-      const rawProgress = currentScroll / scrollableDist;
-      const p = clamp(rawProgress, 0, 1);
-
-      const newIdx = p < 0.25 ? 0 : p < 0.55 ? 1 : p < 0.85 ? 2 : 3;
-      setActiveIndex((prev) => (prev !== newIdx ? newIdx : prev));
-    };
-
-    const handleScroll = () => {
-      cancelAnimationFrame(animId);
-      animId = requestAnimationFrame(updateActivePackage);
-    };
-
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    window.addEventListener('resize', handleScroll, { passive: true });
-    updateActivePackage();
-
-    return () => {
-      cancelAnimationFrame(animId);
-      observer.disconnect();
-      window.removeEventListener('scroll', handleScroll);
-      window.removeEventListener('resize', handleScroll);
-    };
-  }, []);
-
-  const activePkg = HEALTH_PACKAGES[activeIndex] || HEALTH_PACKAGES[0];
+  const activePkg = HEALTH_PACKAGES[activeIndex];
 
   // Thick line progress along arc:
   // - If package 1 is reading -> thick until 1 (0.12)
@@ -233,8 +162,7 @@ export default function PackagesScrollServices({ onNavigate }) {
       ? 1.0 // 100% - fills through 04 and after 4 number also to the end of the arc!
       : (MILESTONE_FRACTIONS[activeIndex] ?? MILESTONE_FRACTIONS[0]);
 
-  const activeThickLength = pathLength * activeFraction;
-  const strokeDashoffsetVal = Math.max(0, pathLength - activeThickLength);
+  const pathLength = arcMeasure?.length ?? 1000;
 
   return (
     <section
@@ -245,29 +173,19 @@ export default function PackagesScrollServices({ onNavigate }) {
       {/* Pinned Sticky Stage under Navigation */}
       <div
         ref={stageRef}
-        className="sticky top-20 sm:top-24 h-[calc(100vh-80px)] sm:h-[calc(100vh-96px)] flex items-center justify-center overflow-hidden select-none bg-gradient-to-b from-[#fcfdfd] via-[#f7f9fb] to-[#eff4f9] border-y border-slate-200/80"
+        className="pin-stage flex flex-col gap-4 sm:gap-6 pt-3 sm:pt-5 overflow-hidden select-none bg-gradient-to-b from-[#fcfdfd] via-[#f7f9fb] to-[#eff4f9] border-y border-slate-200/80"
       >
         
         {/* Soft Ambient Depth Accents */}
-        <div className="absolute top-1/3 -left-32 w-80 h-80 bg-blue-100/40 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-1/4 -right-32 w-80 h-80 bg-rose-100/30 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute top-1/3 -left-32 w-80 h-80 text-blue-100/40 glow pointer-events-none" />
+        <div className="absolute bottom-1/4 -right-32 w-80 h-80 text-rose-100/30 glow pointer-events-none" />
 
-        {/* Outer Container with comfortable vertical spacing */}
-        <div className="relative w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex flex-col justify-center pt-2 sm:pt-4 pb-6 sm:pb-8">
-          
-          {/* Section Header: Clean title & badge with generous bottom margin to move card down */}
-          <div className="w-full mb-6 sm:mb-8 md:mb-10 shrink-0 z-20">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200/90 text-hospital-azure text-xs font-black tracking-widest uppercase mb-2 sm:mb-2.5 shadow-2xs font-sans">
-              <Sparkles className="w-3.5 h-3.5 text-hospital-azure animate-pulse" />
-              <span>Value-Assured Care Packages • Guided Arc</span>
-            </div>
-            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-hospital-primary tracking-tight font-sans">
-              Health packages
-            </h2>
-          </div>
+        <PackagesHeader />
 
+        <FitBox>
+        <div className="relative w-full max-w-[calc(80rem*var(--fit,1))] mx-auto px-4 sm:px-6 lg:px-8">
           {/* Main 3-Column Visual Stage Card - Moved down with generous gap */}
-          <div className="relative w-full h-[470px] sm:h-[500px] md:h-[520px] flex items-center justify-between gap-3 sm:gap-8 rounded-[28px] sm:rounded-[36px] bg-[#f8f9fa] border border-slate-200/90 p-4 sm:p-8 md:p-10 shadow-[0_22px_55px_-12px_rgba(15,23,42,0.08)] overflow-hidden">
+          <div className="relative w-full h-[480px] sm:h-[500px] md:h-[520px] flex items-center justify-between gap-2 sm:gap-6 xl:gap-8 rounded-[28px] sm:rounded-[36px] bg-[#f8f9fa] border border-slate-200/90 p-4 sm:p-8 md:p-10 shadow-[0_22px_55px_-12px_rgba(15,23,42,0.08)]">
             
             {/* View all packages button: Positioned directly inside the card corner! */}
             <div className="absolute top-4 right-4 sm:top-6 sm:right-6 md:top-8 md:right-8 z-30">
@@ -288,10 +206,10 @@ export default function PackagesScrollServices({ onNavigate }) {
                 - If Package 3 is reading -> thick line until 3
                 - If Package 4 is reading -> thick line until 4
                 ============================================================= */}
-            <div className="relative w-[50px] sm:w-[220px] md:w-[260px] h-[340px] sm:h-[420px] md:h-[460px] shrink-0 flex items-center justify-center select-none">
+            <div className="relative w-[56px] sm:w-[190px] xl:w-[260px] h-[340px] sm:h-[420px] md:h-[460px] shrink-0 flex items-center justify-center select-none">
               
               <svg
-                viewBox="0 0 260 540"
+                viewBox={arc.viewBox}
                 className="w-full h-full overflow-visible"
               >
                 <defs>
@@ -304,7 +222,7 @@ export default function PackagesScrollServices({ onNavigate }) {
                 {/* 1. Base Thin Curved Line (Grey) */}
                 <path
                   ref={pathRef}
-                  d={arcPathD}
+                  d={arc.path}
                   fill="none"
                   stroke="#e2e8f0"
                   strokeWidth="2.5"
@@ -314,21 +232,21 @@ export default function PackagesScrollServices({ onNavigate }) {
                 {/* 2. Thick Active Line (Brand Navy: #16283d) */}
                 {/* Dynamically fills along the arc exactly up to the reading package circle! */}
                 <path
-                  d={arcPathD}
+                  d={arc.path}
                   fill="none"
                   stroke="#16283d"
-                  strokeWidth="6"
+                  strokeWidth={arc.line}
                   strokeLinecap="round"
-                  strokeDasharray={pathLength || 1000}
-                  strokeDashoffset={strokeDashoffsetVal}
+                  strokeDasharray={pathLength}
+                  strokeDashoffset={pathLength * (1 - activeFraction)}
                   style={{
                     transition: 'stroke-dashoffset 0.55s cubic-bezier(0.16, 1, 0.3, 1)',
                   }}
                 />
 
                 {/* 3. Numbered Milestone Circles along the Arc */}
-                {HEALTH_PACKAGES.map((pkg, index) => {
-                  const pt = milestonePoints[index] || { x: 100, y: 100 + index * 100 };
+                {arcMeasure && HEALTH_PACKAGES.map((pkg, index) => {
+                  const pt = arcMeasure.points[index];
                   const isActive = activeIndex === index;
                   const isReached = activeIndex >= index;
 
@@ -343,7 +261,7 @@ export default function PackagesScrollServices({ onNavigate }) {
                         <circle
                           cx={pt.x}
                           cy={pt.y}
-                          r="32"
+                          r={arc.ring}
                           fill="rgba(37, 99, 235, 0.16)"
                           className="animate-pulse"
                         />
@@ -353,7 +271,7 @@ export default function PackagesScrollServices({ onNavigate }) {
                       <circle
                         cx={pt.x}
                         cy={pt.y}
-                        r={isActive ? 25 : 18}
+                        r={isActive ? arc.active : arc.dot}
                         fill={isActive ? '#16283d' : '#ffffff'}
                         stroke={isActive ? '#16283d' : isReached ? '#16283d' : '#cbd5e1'}
                         strokeWidth={isActive ? '3' : '1.75'}
@@ -370,7 +288,7 @@ export default function PackagesScrollServices({ onNavigate }) {
                         textAnchor="middle"
                         dominantBaseline="central"
                         fill={isActive ? '#ffffff' : isReached ? '#16283d' : '#94a3b8'}
-                        fontSize={isActive ? '14' : '11'}
+                        fontSize={isActive ? arc.activeText : arc.text}
                         fontWeight={isActive ? '900' : '700'}
                         fontFamily="'Plus Jakarta Sans', system-ui, sans-serif"
                         className="pointer-events-none select-none transition-colors duration-300"
@@ -388,41 +306,67 @@ export default function PackagesScrollServices({ onNavigate }) {
                 2. CENTER: PACKAGE HEADLINE, DESCRIPTION & BADGES (User's Font)
                 Strictly uses brand typography: font-sans font-black text-hospital-primary
                 ============================================================= */}
-            <div className="flex-1 max-w-xl px-1 sm:px-6 z-20 flex flex-col justify-center min-w-0">
+            <div className="flex-1 max-w-xl px-1 sm:px-4 xl:px-6 pt-10 lg:pt-0 z-20 flex flex-col justify-center min-w-0">
               
+              <PackageContent key={activePkg.id} pkg={activePkg} onNavigate={onNavigate} />
+            </div>
+
+            {/* =============================================================
+                3. RIGHT SIDE: 3D CLAYMORPHIC MEDICAL ILLUSTRATION
+                Floating with soft ambient shadow
+                ============================================================= */}
+            <div className="hidden lg:flex w-[230px] xl:w-[320px] h-full items-center justify-center shrink-0 relative z-20">
+              <div
+                key={`illustration-${activePkg.id}`}
+                className="relative w-56 h-56 xl:w-72 xl:h-72 flex items-center justify-center animate-fadeIn"
+              >
+                <Package3DIllustration type={activePkg.illustration} />
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+        </FitBox>
+
+      </div>
+    </section>
+  );
+}
+
+function PackageContent({ pkg, onNavigate }) {
+  return (
+    <div className="animate-fadeIn">
               {/* Phase / Package Tag */}
               <div className="flex items-center gap-2 mb-1.5 sm:mb-3">
-                <span className="text-[11px] sm:text-xs font-black font-sans tracking-widest text-hospital-azure uppercase">
-                  {activePkg.phaseTag}
+                <span className="text-[11px] sm:text-xs font-black font-sans tracking-widest text-hospital-azure uppercase whitespace-nowrap">
+                  {pkg.phaseTag}
                 </span>
-                <span className="w-1.5 h-1.5 rounded-full bg-hospital-azure" />
-                <span className="text-[11px] sm:text-xs font-bold font-sans text-slate-400 truncate">
-                  {activePkg.subtitle}
+                <span className="hidden sm:block shrink-0 w-1.5 h-1.5 rounded-full bg-hospital-azure" />
+                <span className="text-[11px] sm:text-xs font-bold font-sans text-slate-500 hidden sm:block truncate">
+                  {pkg.subtitle}
                 </span>
               </div>
 
               {/* Main Headline: Strict Brand Font (font-sans font-black) */}
               <h3
-                key={`title-${activePkg.id}`}
-                className="text-xl sm:text-3xl md:text-4xl lg:text-[44px] font-black text-hospital-primary tracking-tight leading-tight mb-2 sm:mb-3 font-sans transition-all duration-300 animate-fadeIn"
+                className="text-xl sm:text-3xl md:text-4xl lg:text-3xl xl:text-[44px] font-black text-hospital-primary tracking-tight leading-tight mb-2 sm:mb-3 font-sans"
               >
-                {activePkg.title}
+                {pkg.title}
               </h3>
 
               {/* Description Paragraph */}
               <p
-                key={`desc-${activePkg.id}`}
-                className="text-slate-600 text-xs sm:text-sm md:text-base leading-relaxed mb-3 sm:mb-5 max-w-lg font-sans transition-all duration-300 animate-fadeIn line-clamp-3 sm:line-clamp-none"
+                className="text-slate-600 text-xs sm:text-sm md:text-base lg:text-sm xl:text-base leading-relaxed mb-3 sm:mb-5 max-w-lg font-sans line-clamp-5 sm:line-clamp-none"
               >
-                {activePkg.desc}
+                {pkg.desc}
               </p>
 
               {/* Pill Badges (Frontend, Backend style in user's font) */}
               <div
-                key={`tags-${activePkg.id}`}
-                className="flex flex-wrap items-center gap-1.5 sm:gap-2 mb-4 sm:mb-8 animate-fadeIn"
+                className="flex flex-wrap items-center gap-1.5 sm:gap-2 mb-4 sm:mb-8"
               >
-                {activePkg.tags.map((tag, i) => (
+                {pkg.tags.map((tag, i) => (
                   <span
                     key={i}
                     className="px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full border border-slate-200/90 bg-white text-[11px] sm:text-xs font-bold text-slate-700 shadow-2xs font-sans hover:border-hospital-azure/40 transition-colors"
@@ -435,35 +379,15 @@ export default function PackagesScrollServices({ onNavigate }) {
               {/* Action CTA Button */}
               <div>
                 <button
-                  onClick={() => onNavigate?.(activePkg.path)}
-                  className="group inline-flex items-center gap-2 px-5 sm:px-7 py-2.5 sm:py-3.5 rounded-full bg-hospital-primary hover:bg-hospital-azure text-white font-black text-[11px] sm:text-xs uppercase tracking-wider shadow-md hover:shadow-lg transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] cursor-pointer font-sans"
+                  onClick={() => onNavigate?.(pkg.path)}
+                  className="group inline-flex items-center gap-2 px-5 sm:px-7 py-2.5 sm:py-3.5 rounded-full bg-hospital-primary hover:bg-hospital-azure text-white font-black text-[11px] sm:text-xs uppercase tracking-wider whitespace-nowrap shadow-md hover:shadow-lg transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] cursor-pointer font-sans"
                 >
-                  <span>{activePkg.actionText}</span>
+                  <span>Explore <span className="hidden sm:inline">Package </span>Inclusions</span>
                   <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 group-hover:translate-x-1 transition-transform" />
                 </button>
               </div>
 
-            </div>
-
-            {/* =============================================================
-                3. RIGHT SIDE: 3D CLAYMORPHIC MEDICAL ILLUSTRATION
-                Floating with soft ambient shadow
-                ============================================================= */}
-            <div className="hidden lg:flex w-[260px] xl:w-[320px] h-full items-center justify-center shrink-0 relative z-20">
-              <div
-                key={`illustration-${activePkg.id}`}
-                className="relative w-60 h-60 xl:w-72 xl:h-72 flex items-center justify-center animate-fadeIn"
-              >
-                <Package3DIllustration type={activePkg.illustration} />
-              </div>
-            </div>
-
-          </div>
-
-        </div>
-
-      </div>
-    </section>
+    </div>
   );
 }
 

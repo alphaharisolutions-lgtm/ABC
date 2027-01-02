@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useRef, useState } from 'react';
 import { Heart, Baby, Activity, CheckCircle2, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { clamp, scrollToPin, usePinProgress, useShortScreen } from '@/lib/pin';
+import FitBox from './FitBox';
 
 export const CARE_PATHWAYS = [
   {
@@ -94,15 +96,31 @@ export const CARE_PATHWAYS = [
   },
 ];
 
-function clamp(val, min, max) {
-  return Math.min(Math.max(val, min), max);
-}
-
 function easeOutCubic(x) {
   return 1 - Math.pow(1 - x, 3);
 }
 
 export default function StackedCareCards({ onNavigate }) {
+  return useShortScreen() ? <CareCardList onNavigate={onNavigate} /> : <PinnedCareCards onNavigate={onNavigate} />;
+}
+
+function CareCardList({ onNavigate }) {
+  return (
+    <div id="care-options" className="grid gap-5">
+      {CARE_PATHWAYS.map((pathway) => (
+        <div
+          key={pathway.id}
+          onClick={() => onNavigate?.('/centres')}
+          className={cn('relative rounded-[28px] p-7 cursor-pointer group bg-gradient-to-br', pathway.theme.bgGradient, pathway.theme.border)}
+        >
+          <CareCardContent pathway={pathway} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function PinnedCareCards({ onNavigate }) {
   const trackRef = useRef(null);
   const stageRef = useRef(null);
   const card0Ref = useRef(null);
@@ -116,151 +134,34 @@ export default function StackedCareCards({ onNavigate }) {
 
   const [activeTab, setActiveTab] = useState(0);
 
-  // Jump smoothly to specific card phase on tab click
-  const jumpToCard = useCallback((index) => {
-    if (!trackRef.current) return;
-    const rect = trackRef.current.getBoundingClientRect();
-    const trackTop = rect.top + window.scrollY;
-    const scrollableDist = rect.height - window.innerHeight;
-    const stickyOffset = window.innerWidth >= 640 ? 96 : 80;
+  // Card 0 rests in place; cards 1 and 2 glide up over it in turn
+  usePinProgress(trackRef, stageRef, (p) => {
+    setActiveTab(p < 0.35 ? 0 : p < 0.72 ? 1 : 2);
+    const tilt = window.innerWidth < 640 ? 0.25 : 1;
+    const t1 = clamp((p - 0.18) / 0.3, 0, 1);
+    const t2 = clamp((p - 0.54) / 0.3, 0, 1);
 
-    // Targets: Card 0 -> 0.05, Card 1 -> 0.50, Card 2 -> 0.95
-    const targetProgress = index === 0 ? 0.05 : index === 1 ? 0.50 : 0.95;
-    const targetY = trackTop - stickyOffset + targetProgress * scrollableDist;
-
-    window.scrollTo({
-      top: Math.max(0, targetY),
-      behavior: 'smooth',
-    });
-  }, []);
-
-  useEffect(() => {
-    let animId;
-    let isIntersecting = true;
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        isIntersecting = entry.isIntersecting;
-      },
-      { threshold: 0.01, rootMargin: '250px 0px 250px 0px' }
-    );
-
-    if (trackRef.current) {
-      observer.observe(trackRef.current);
-    }
-
-    // Direct GPU transform update loop: calibrated deliberate pacing & zero text overlap
-    const updateTransforms = () => {
-      if (!isIntersecting || !trackRef.current) return;
-      const rect = trackRef.current.getBoundingClientRect();
-      const windowHeight = window.innerHeight;
-      const trackHeight = rect.height;
-      const scrollableDist = trackHeight - windowHeight;
-      if (scrollableDist <= 0) return;
-
-      const stickyOffset = window.innerWidth >= 640 ? 96 : 80;
-      const currentScroll = stickyOffset - rect.top;
-      const rawProgress = currentScroll / scrollableDist;
-      const p = clamp(rawProgress, 0, 1);
-
-      // Pacing tabs: 0 (Path 01) -> 1 (Path 02) -> 2 (Path 03)
-      const newActive = p < 0.35 ? 0 : p < 0.72 ? 1 : 2;
-      setActiveTab((prev) => (prev !== newActive ? newActive : prev));
-
-      const isMobile = window.innerWidth < 640;
-      const rotMult = isMobile ? 0.25 : 1.0;
-
-      // -----------------------------------------------------------------
-      // STAGE 1: CARD 0 (PREGNANCY & BIRTH) - Base Resting Card
-      // -----------------------------------------------------------------
-      const t1 = clamp((p - 0.18) / 0.30, 0, 1);
-      const t2 = clamp((p - 0.54) / 0.30, 0, 1);
-      const scale0 = 1 - t1 * 0.04 - t2 * 0.04;
-      const y0 = -t1 * 12 - t2 * 8;
-
-      if (card0Ref.current) {
-        card0Ref.current.style.transform = `translate3d(0, ${y0}px, 0) rotate(${(-5 * rotMult).toFixed(2)}deg) scale(${scale0})`;
-        card0Ref.current.style.opacity = '1';
-      }
-
-      // Hide Card 0's inner text when Card 1 covers it (Zero text overlap)
-      if (content0Ref.current) {
-        const op0 = clamp(1 - t1 * 2.0, 0, 1);
-        content0Ref.current.style.opacity = op0.toFixed(3);
-        content0Ref.current.style.visibility = op0 <= 0.02 ? 'hidden' : 'visible';
-        content0Ref.current.style.pointerEvents = op0 < 0.8 ? 'none' : 'auto';
-      }
-
-      // -----------------------------------------------------------------
-      // STAGE 2: CARD 1 (BABY & CHILD) - Glides in on First Scroll
-      // -----------------------------------------------------------------
-      if (card1Ref.current) {
-        if (p < 0.16) {
-          card1Ref.current.style.visibility = 'hidden';
-          card1Ref.current.style.transform = `translate3d(0, 560px, 0) rotate(${(11 * rotMult).toFixed(2)}deg)`;
-          card1Ref.current.style.opacity = '0';
-        } else {
-          card1Ref.current.style.visibility = 'visible';
-          const e1 = easeOutCubic(t1);
-          const y1 = (1 - e1) * 560;
-          const rot1 = (11 - e1 * (11 - 4.5)) * rotMult;
-          const scale1 = 1 - t2 * 0.04;
-          const y1_final = y1 - t2 * 8;
-
-          card1Ref.current.style.transform = `translate3d(0, ${y1_final}px, 0) rotate(${rot1.toFixed(2)}deg) scale(${scale1})`;
-          card1Ref.current.style.opacity = '1';
-        }
-      }
-
-      // Hide Card 1's inner text when Card 2 covers it
-      if (content1Ref.current) {
-        const op1 = clamp(1 - t2 * 2.0, 0, 1);
-        content1Ref.current.style.opacity = op1.toFixed(3);
-        content1Ref.current.style.visibility = op1 <= 0.02 ? 'hidden' : 'visible';
-        content1Ref.current.style.pointerEvents = op1 < 0.8 ? 'none' : 'auto';
-      }
-
-      // -----------------------------------------------------------------
-      // STAGE 3: CARD 2 (WOMEN'S HEALTH) - Glides in on Next Scroll
-      // -----------------------------------------------------------------
-      if (card2Ref.current) {
-        if (p < 0.52) {
-          card2Ref.current.style.visibility = 'hidden';
-          card2Ref.current.style.transform = `translate3d(0, 560px, 0) rotate(${(-9 * rotMult).toFixed(2)}deg)`;
-          card2Ref.current.style.opacity = '0';
-        } else {
-          card2Ref.current.style.visibility = 'visible';
-          const e2 = easeOutCubic(t2);
-          const y2 = (1 - e2) * 560;
-          const rot2 = (-9 - e2 * (-9 - (-1.5))) * rotMult;
-
-          card2Ref.current.style.transform = `translate3d(0, ${y2}px, 0) rotate(${rot2.toFixed(2)}deg) scale(1)`;
-          card2Ref.current.style.opacity = '1';
-        }
-      }
-
-      if (content2Ref.current) {
-        content2Ref.current.style.opacity = '1';
-        content2Ref.current.style.visibility = 'visible';
-      }
+    const place = (ref, y, rotation, scale, visible = true) => {
+      ref.current.style.visibility = visible ? 'visible' : 'hidden';
+      ref.current.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0) rotate(${(rotation * tilt).toFixed(2)}deg) scale(${scale.toFixed(4)})`;
     };
+    const e1 = easeOutCubic(t1);
+    const e2 = easeOutCubic(t2);
+    place(card0Ref, -t1 * 12 - t2 * 8, -5, 1 - t1 * 0.04 - t2 * 0.04);
+    place(card1Ref, (1 - e1) * 560 - t2 * 8, 11 - e1 * 6.5, 1 - t2 * 0.04, p >= 0.18);
+    place(card2Ref, (1 - e2) * 560, -9 + e2 * 7.5, 1, p >= 0.54);
 
-    const handleScroll = () => {
-      cancelAnimationFrame(animId);
-      animId = requestAnimationFrame(updateTransforms);
+    // A covered card hides its text, so nothing shows through at the edges
+    const fade = (ref, t) => {
+      const opacity = clamp(1 - t * 2, 0, 1);
+      ref.current.style.opacity = opacity.toFixed(3);
+      ref.current.style.visibility = opacity <= 0.02 ? 'hidden' : '';
     };
+    fade(content0Ref, t1);
+    fade(content1Ref, t2);
+  });
 
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    window.addEventListener('resize', handleScroll, { passive: true });
-    updateTransforms();
-
-    return () => {
-      cancelAnimationFrame(animId);
-      observer.disconnect();
-      window.removeEventListener('scroll', handleScroll);
-      window.removeEventListener('resize', handleScroll);
-    };
-  }, []);
+  const jumpToCard = (index) => scrollToPin(trackRef.current, stageRef.current, [0.05, 0.5, 0.95][index]);
 
   const cardRefList = [card0Ref, card1Ref, card2Ref];
   const contentRefList = [content0Ref, content1Ref, content2Ref];
@@ -275,12 +176,12 @@ export default function StackedCareCards({ onNavigate }) {
       {/* Pinned Viewport Stage */}
       <div
         ref={stageRef}
-        className="sticky top-20 sm:top-24 h-[calc(100vh-80px)] sm:h-[calc(100vh-96px)] flex flex-col justify-start items-center pt-2 sm:pt-4 pb-8 overflow-visible select-none"
+        className="pin-stage flex flex-col items-center pt-2 sm:pt-4 select-none"
       >
         
         {/* Top Controls: Interactive Pathway Tabs ONLY */}
-        <div className="w-full max-w-4xl flex items-center justify-center mb-6 sm:mb-8 z-40">
-          <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+        <div className="w-full max-w-4xl flex items-center justify-center z-40">
+          <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-3">
             {CARE_PATHWAYS.map((pathway, idx) => {
               const isCurrent = activeTab === idx;
               return (
@@ -288,7 +189,7 @@ export default function StackedCareCards({ onNavigate }) {
                   key={pathway.id}
                   onClick={() => jumpToCard(idx)}
                   className={cn(
-                    'group inline-flex items-center gap-2 px-4 py-2 sm:px-5 sm:py-2.5 rounded-full text-xs font-black uppercase tracking-wider transition-all duration-300 border cursor-pointer bg-white shadow-xs',
+                    'group inline-flex items-center gap-2 px-3 py-2 sm:px-5 sm:py-2.5 rounded-full text-[11px] sm:text-xs font-black sm:uppercase sm:tracking-wider whitespace-nowrap transition-colors duration-300 border cursor-pointer bg-white shadow-xs',
                     isCurrent
                       ? pathway.theme.pillActive
                       : pathway.theme.pillInactive
@@ -296,11 +197,11 @@ export default function StackedCareCards({ onNavigate }) {
                 >
                   <span
                     className={cn(
-                      'w-2 h-2 rounded-full transition-transform',
+                      'hidden sm:block w-2 h-2 rounded-full transition-transform',
                       isCurrent ? 'bg-white scale-125 animate-pulse' : 'bg-slate-400 group-hover:scale-125'
                     )}
                   />
-                  <span>{pathway.badge}: {pathway.title}</span>
+                  <span><span className="hidden sm:inline">{pathway.badge}: </span>{pathway.title}</span>
                 </button>
               );
             })}
@@ -308,9 +209,10 @@ export default function StackedCareCards({ onNavigate }) {
         </div>
 
         {/* Central Card Deck Stage: 100% Solid Opaque Cards (No text bleeding) */}
-        <div className="relative w-full max-w-2xl sm:max-w-3xl h-[410px] sm:h-[430px] my-auto flex items-center justify-center overflow-visible">
+        <FitBox>
+        <div className="h-[450px] sm:h-[520px] flex items-center justify-center">
+        <div className="relative w-full max-w-3xl h-[420px] sm:h-[430px]">
           {CARE_PATHWAYS.map((pathway, index) => {
-            const Icon = pathway.icon;
             const { theme } = pathway;
             const isTopCard = activeTab === index;
             const zIndex = 10 + index * 10;
@@ -326,7 +228,6 @@ export default function StackedCareCards({ onNavigate }) {
                   transformOrigin: 'center center',
                   transition: 'box-shadow 0.3s ease',
                   backgroundColor: '#ffffff',
-                  opacity: 1,
                   isolation: 'isolate',
                 }}
                 className={cn(
@@ -347,6 +248,25 @@ export default function StackedCareCards({ onNavigate }) {
                   )}
                 />
 
+                <CareCardContent pathway={pathway} contentRef={contentRefList[index]} />
+              </div>
+            );
+          })}
+        </div>
+        </div>
+        </FitBox>
+
+      </div>
+    </div>
+  );
+}
+
+function CareCardContent({ pathway, contentRef }) {
+  const Icon = pathway.icon;
+  const { theme } = pathway;
+
+  return (
+    <>
                 {/* Big Watermark Number */}
                 <span className="absolute top-3 right-4 sm:top-5 sm:right-8 text-4xl sm:text-6xl md:text-7xl font-black text-slate-200/60 pointer-events-none select-none tracking-tighter">
                   {pathway.number}
@@ -354,8 +274,8 @@ export default function StackedCareCards({ onNavigate }) {
 
                 {/* Card Content Layout - Faded & Hidden when covered to guarantee ZERO TEXT OVERLAP */}
                 <div
-                  ref={contentRefList[index]}
-                  className="relative z-10 h-full flex flex-col justify-between transition-opacity duration-200"
+                  ref={contentRef}
+                  className="relative z-10 h-full flex flex-col justify-between"
                 >
                   
                   {/* Top Bar: Icon + Badge + Tagline */}
@@ -405,7 +325,7 @@ export default function StackedCareCards({ onNavigate }) {
                         <CheckCircle2
                           className={cn('w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0', theme.checkColor)}
                         />
-                        <span className="truncate">{feature}</span>
+                        <span className="leading-snug">{feature}</span>
                       </div>
                     ))}
                   </div>
@@ -431,12 +351,6 @@ export default function StackedCareCards({ onNavigate }) {
                   </div>
 
                 </div>
-              </div>
-            );
-          })}
-        </div>
-
-      </div>
-    </div>
+    </>
   );
 }
