@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { startSmoothScroll } from './lib/smoothScroll';
 import { NavigationProvider, useNavigation } from './context/NavigationContext';
 import TopAlertBar from './components/TopAlertBar';
 import Header from './components/Header';
@@ -20,6 +21,8 @@ function AppContent() {
   const { currentPath, navigate } = useNavigation();
   const [selectedService, setSelectedService] = useState(null);
   const [showToast, setShowToast] = useState(false);
+
+  useEffect(startSmoothScroll, []);
 
   const handleAppointmentSuccess = () => {
     setShowToast(true);
@@ -56,7 +59,7 @@ function AppContent() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-hospital-subtle text-slate-800">
+    <div className="min-h-screen flex flex-col bg-blush text-slate-800">
       {/* 24/7 Maternal Emergency Alert Bar */}
       <TopAlertBar />
 

@@ -119,7 +119,7 @@ function PackagesHeader() {
 
 function PackagesList({ onNavigate }) {
   return (
-    <section className="py-12 bg-gradient-to-b from-[#fcfdfd] to-[#eff4f9] border-y border-slate-200/80">
+    <section className="py-12 bg-blush border-y border-[#841347]/10">
       <PackagesHeader />
       <div className="mt-6 px-4 grid grid-cols-2 gap-4">
         {HEALTH_PACKAGES.map((pkg) => (
@@ -173,12 +173,12 @@ function PinnedPackages({ onNavigate }) {
       {/* Pinned Sticky Stage under Navigation */}
       <div
         ref={stageRef}
-        className="pin-stage flex flex-col gap-4 sm:gap-6 pt-3 sm:pt-5 overflow-hidden select-none bg-gradient-to-b from-[#fcfdfd] via-[#f7f9fb] to-[#eff4f9] border-y border-slate-200/80"
+        className="pin-stage flex flex-col gap-4 sm:gap-6 pt-3 sm:pt-5 overflow-hidden select-none bg-blush border-y border-[#841347]/10"
       >
         
         {/* Soft Ambient Depth Accents */}
-        <div className="absolute top-1/3 -left-32 w-80 h-80 text-blue-100/40 glow pointer-events-none" />
-        <div className="absolute bottom-1/4 -right-32 w-80 h-80 text-rose-100/30 glow pointer-events-none" />
+        <div className="absolute top-1/3 -left-32 w-80 h-80 text-white/60 glow pointer-events-none" />
+        <div className="absolute bottom-1/4 -right-32 w-80 h-80 text-white/50 glow pointer-events-none" />
 
         <PackagesHeader />
 

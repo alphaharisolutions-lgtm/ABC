@@ -142,13 +142,13 @@ export default function CentresPage() {
   ];
 
   return (
-    <div className="bg-[#fbfcfe] min-h-screen text-slate-800 selection:bg-blue-100 selection:text-blue-900 overflow-x-hidden">
+    <div className="bg-blush min-h-screen text-slate-800 selection:bg-blue-100 selection:text-blue-900 overflow-x-clip">
       
       {/* -------------------------------------------------------------
           Header Banner with ScrollReveal
           ------------------------------------------------------------- */}
-      <section className="relative pt-32 sm:pt-40 pb-20 sm:pb-28 bg-gradient-to-b from-white via-slate-50/60 to-white border-b border-slate-200/80 overflow-hidden">
-        <div className="absolute top-0 right-1/4 w-96 h-96 text-blue-100/35 glow pointer-events-none"></div>
+      <section className="relative pt-32 sm:pt-40 pb-20 sm:pb-28 bg-blush border-b border-[#841347]/10 overflow-hidden">
+        <div className="absolute top-0 right-1/4 w-96 h-96 text-white/60 glow pointer-events-none"></div>
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-10 max-w-3xl">
           <ScrollReveal direction="up" distance={24} duration={600}>
@@ -270,13 +270,13 @@ export default function CentresPage() {
       {/* -------------------------------------------------------------
           Bottom CTA with ScrollReveal
           ------------------------------------------------------------- */}
-      <section className="py-20 sm:py-24 bg-gradient-to-r from-hospital-azure via-blue-600 to-[#1d4ed8] text-white">
+      <section className="py-20 sm:py-24 bg-blush border-t border-[#841347]/10 text-slate-900">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           <ScrollReveal direction="up" distance={24} duration={700}>
             <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black mb-4 tracking-tight">
               One continuum of care under one roof.
             </h2>
-            <p className="text-blue-100 text-base sm:text-lg mb-8 max-w-2xl mx-auto leading-relaxed">
+            <p className="text-slate-600 text-base sm:text-lg mb-8 max-w-2xl mx-auto leading-relaxed">
               Every centre at ABC Advanced Birth Care Hospital is integrated to ensure seamless care for mother and baby.
             </p>
             <button

@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { scrollToY } from '../lib/smoothScroll';
 
 const NavigationContext = createContext();
 
@@ -53,7 +54,7 @@ export function NavigationProvider({ children }) {
     const normalized = normalizePath(to);
     window.history.pushState({}, '', normalized);
     setCurrentPath(normalized);
-    window.scrollTo({ top: 0, behavior: normalized === currentPath ? 'smooth' : 'instant' });
+    scrollToY(0, { instant: normalized !== currentPath });
   };
 
   return (

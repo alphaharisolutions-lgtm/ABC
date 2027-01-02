@@ -51,7 +51,7 @@ export default function StatsRibbon() {
   }, [hasAnimated]);
 
   return (
-    <section ref={sectionRef} className="bg-white border-y border-slate-200/80 py-12 sm:py-16">
+    <section ref={sectionRef} className="bg-blush border-y border-[#841347]/10 py-12 sm:py-16">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 text-center divide-y lg:divide-y-0 lg:divide-x divide-slate-100">
           {hospitalStats.map((stat, i) => (

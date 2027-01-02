@@ -16,6 +16,7 @@ export default {
       },
       spacing: { 18: '4.5rem' },
       colors: {
+        blush: '#F9E9EF', // The hero's pink, used behind every page
         hospital: {
           darkest: '#070f1e',
           navy: '#0c182c',

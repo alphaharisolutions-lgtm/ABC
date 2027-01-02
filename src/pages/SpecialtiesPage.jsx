@@ -148,14 +148,14 @@ export default function SpecialtiesPage() {
   ];
 
   return (
-    <div className="bg-[#fbfcfe] min-h-screen text-slate-800 selection:bg-blue-100 selection:text-blue-900 overflow-x-hidden">
+    <div className="bg-blush min-h-screen text-slate-800 selection:bg-blue-100 selection:text-blue-900 overflow-x-clip">
       
       {/* -------------------------------------------------------------
           Page Hero Header with Ambient Architectural Glow
           ------------------------------------------------------------- */}
-      <section className="relative pt-32 sm:pt-40 pb-20 sm:pb-28 bg-gradient-to-b from-white via-slate-50/60 to-white border-b border-slate-200/80 overflow-hidden">
-        <div className="absolute top-0 left-1/4 w-96 h-96 text-blue-100/35 glow pointer-events-none"></div>
-        <div className="absolute bottom-0 right-1/4 w-96 h-96 text-rose-100/30 glow pointer-events-none"></div>
+      <section className="relative pt-32 sm:pt-40 pb-20 sm:pb-28 bg-blush border-b border-[#841347]/10 overflow-hidden">
+        <div className="absolute top-0 left-1/4 w-96 h-96 text-white/60 glow pointer-events-none"></div>
+        <div className="absolute bottom-0 right-1/4 w-96 h-96 text-white/50 glow pointer-events-none"></div>
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-10 max-w-3xl">
           <ScrollReveal direction="up" distance={24} duration={600}>
@@ -284,13 +284,13 @@ export default function SpecialtiesPage() {
       {/* -------------------------------------------------------------
           Bottom Emergency & Booking Banner with ScrollReveal
           ------------------------------------------------------------- */}
-      <section className="py-20 sm:py-24 bg-gradient-to-r from-hospital-azure via-blue-600 to-[#1d4ed8] text-white">
+      <section className="py-20 sm:py-24 bg-blush border-t border-[#841347]/10 text-slate-900">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           <ScrollReveal direction="up" distance={24} duration={700}>
             <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black mb-4 tracking-tight">
               Looking for a specific procedure or specialist?
             </h2>
-            <p className="text-blue-100 text-base sm:text-lg mb-8 max-w-2xl mx-auto leading-relaxed">
+            <p className="text-slate-600 text-base sm:text-lg mb-8 max-w-2xl mx-auto leading-relaxed">
               Our front desk care coordinators in Khammam are available 24/7 to guide you to the right department.
             </p>
             <div className="flex flex-wrap justify-center gap-4">
@@ -302,9 +302,9 @@ export default function SpecialtiesPage() {
               </button>
               <a
                 href="tel:+917075800414"
-                className="px-8 py-4 rounded-full font-bold text-sm bg-white/10 hover:bg-white/20 border border-white/25 text-white transition-all shadow-md flex items-center gap-2"
+                className="px-8 py-4 rounded-full font-bold text-sm bg-white hover:bg-pink-50 border border-[#841347]/20 text-[#841347] transition-all shadow-md flex items-center gap-2"
               >
-                <PhoneCall className="w-4 h-4 text-white" />
+                <PhoneCall className="w-4 h-4 text-[#841347]" />
                 <span>Call +91 70758 00414</span>
               </a>
             </div>

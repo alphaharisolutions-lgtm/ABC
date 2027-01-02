@@ -114,7 +114,7 @@ export default function Header() {
       <header
         className={`sticky top-0 z-50 w-full transition-colors duration-300 ease-in-out ${
           isScrolled
-            ? 'bg-white/95 shadow-sm border-b border-slate-200/80 py-2.5 sm:py-3'
+            ? 'bg-blush/95 shadow-sm border-b border-[#841347]/10 py-2.5 sm:py-3'
             : 'bg-transparent border-b border-transparent shadow-none py-3.5 sm:py-4'
         }`}
       >
@@ -562,7 +562,7 @@ export default function Header() {
             className="fixed inset-0 bg-slate-900/60"
             onClick={() => setMobileMenuOpen(false)}
           ></div>
-          <div className="fixed right-0 top-0 bottom-0 w-5/6 max-w-sm bg-white p-6 shadow-2xl flex flex-col justify-between overflow-y-auto overscroll-contain">
+          <div data-lenis-prevent className="fixed right-0 top-0 bottom-0 w-5/6 max-w-sm bg-white p-6 shadow-2xl flex flex-col justify-between overflow-y-auto overscroll-contain">
             <div>
               <div className="flex items-center justify-between pb-6 border-b border-slate-100">
                 <img src="/logo.png" alt="ABC Hospital" className="h-10 w-auto" />

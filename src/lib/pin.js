@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { gsap, scrollToY } from './smoothScroll';
 
 export const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
 
@@ -22,56 +23,38 @@ const pinGeometry = (track, stage) => ({
   distance: track.offsetHeight - stage.offsetHeight,
 });
 
-// Calls update(0..1) as a tall track scrolls past its sticky stage, at most once per frame
-export function usePinProgress(trackRef, stageRef, update) {
+// Calls update(0..1) as a tall track scrolls past its sticky stage. `smooth` is how many seconds the
+// motion takes to catch up with the scroll; pass 0 where the caller does its own easing.
+export function usePinProgress(trackRef, stageRef, update, smooth = 0.35) {
   const latest = useRef(update);
   latest.current = update;
 
   useEffect(() => {
     const track = trackRef.current;
     const stage = stageRef.current;
-    let raf = 0;
-    let last = -1;
-    let geometry;
-
-    const run = () => {
-      raf = 0;
-      const { top, distance } = geometry;
-      const p = distance > 0 ? clamp((top - track.getBoundingClientRect().top) / distance, 0, 1) : 0;
-      if (p === last) return;
-      last = p;
-      latest.current(p);
-    };
-    const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(run);
-    };
-    const measure = () => {
-      geometry = pinGeometry(track, stage);
-      last = -1;
-    };
-
-    measure();
-    run();
-    const observer = new ResizeObserver(() => {
-      measure();
-      onScroll();
+    const state = { p: 0 };
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    latest.current(0);
+    const tween = gsap.to(state, {
+      p: 1,
+      ease: 'none',
+      onUpdate: () => latest.current(state.p),
+      scrollTrigger: {
+        trigger: track,
+        start: () => `top ${pinGeometry(track, stage).top}px`,
+        end: () => `+=${Math.max(1, pinGeometry(track, stage).distance)}`,
+        scrub: calm || !smooth ? true : smooth,
+      },
     });
-    observer.observe(track);
-    observer.observe(stage);
-    window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
-      cancelAnimationFrame(raf);
-      observer.disconnect();
-      window.removeEventListener('scroll', onScroll);
+      tween.scrollTrigger?.kill();
+      tween.kill();
     };
-  }, [trackRef, stageRef]);
+  }, [trackRef, stageRef, smooth]);
 }
 
 export function scrollToPin(track, stage, progress) {
   if (!track || !stage) return;
   const { top, distance } = pinGeometry(track, stage);
-  window.scrollTo({
-    top: Math.max(0, track.getBoundingClientRect().top + window.scrollY - top + progress * distance),
-    behavior: 'smooth',
-  });
+  scrollToY(Math.max(0, track.getBoundingClientRect().top + window.scrollY - top + progress * distance));
 }

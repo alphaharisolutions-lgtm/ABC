@@ -265,7 +265,7 @@ function ServicesHeader({ onNavigate }) {
 
 function ServicesRow({ onNavigate }) {
   return (
-    <section className="py-12 bg-gradient-to-b from-[#fbfcfe] to-[#eef4fa] border-y border-slate-200/80">
+    <section className="py-12 bg-blush border-y border-[#841347]/10">
       <ServicesHeader onNavigate={onNavigate} />
       <div className="mt-6 px-4 flex gap-4 overflow-x-auto snap-x scroll-px-4 pb-4">
         {PATIENT_SERVICES.map((service) => (
@@ -287,16 +287,18 @@ function PinnedHelix({ onNavigate }) {
 
   const phone = useMediaQuery('(max-width: 639px)');
   const tablet = useMediaQuery('(max-width: 1023px)');
-  const radius = phone ? 175 : tablet ? 260 : 350;
+  // Wide enough that two cards sit side by side, not overlapping, at the moment they trade places
+  const radius = phone ? 410 : tablet ? 530 : 540;
   const pitch = phone ? 75 : tablet ? 85 : 90;
   const angleStep = phone ? 0.66 : tablet ? 0.64 : 0.62;
+  const perspective = phone ? 850 : 1150;
 
   const place = (position, speedBend) => {
     setActiveIndex(clamp(Math.round(position), 0, NUM_CARDS - 1));
     cardRefs.current.forEach((el, i) => {
       const offset = i - position;
       const distance = Math.abs(offset);
-      if (distance > 3.2) {
+      if (distance > 3) {
         el.style.visibility = 'hidden';
         return;
       }
@@ -307,9 +309,9 @@ function PinnedHelix({ onNavigate }) {
       const rotateX = -offset * 2.5 + speedBend;
       const scale = clamp(1.06 - distance * 0.11, 0.72, 1.06);
       el.style.visibility = 'visible';
-      el.style.transform = `translate3d(${x.toFixed(1)}px, ${(offset * pitch).toFixed(1)}px, ${z.toFixed(1)}px) rotateY(${rotateY.toFixed(1)}deg) rotateX(${rotateX.toFixed(1)}deg) rotateZ(${(Math.sin(angle) * 3).toFixed(1)}deg) scale(${scale.toFixed(3)})`;
-      el.style.opacity = clamp(1 - distance * 0.28, 0.14, 1).toFixed(3);
-      el.style.zIndex = Math.round(100 + z * 0.15);
+      el.style.transform = `perspective(${perspective}px) translate3d(${x.toFixed(1)}px, ${(offset * pitch).toFixed(1)}px, ${z.toFixed(1)}px) rotateY(${rotateY.toFixed(1)}deg) rotateX(${rotateX.toFixed(1)}deg) rotateZ(${(Math.sin(angle) * 3).toFixed(1)}deg) scale(${scale.toFixed(3)})`;
+      el.style.opacity = clamp(3 - distance, 0, 1).toFixed(3);
+      el.style.zIndex = 100 - Math.round(distance * 20);
     });
   };
   const placeRef = useRef(place);
@@ -334,7 +336,7 @@ function PinnedHelix({ onNavigate }) {
       m.last = performance.now();
       m.raf = requestAnimationFrame(tick);
     }
-  });
+  }, 0);
 
   useEffect(() => {
     placeRef.current(motion.current.current, 0);
@@ -358,16 +360,16 @@ function PinnedHelix({ onNavigate }) {
       {/* Pinned Sticky Stage under Navigation - LIGHT THEME */}
       <div
         ref={stageRef}
-        className="pin-stage flex flex-col items-center pt-3 sm:pt-4 overflow-hidden select-none bg-gradient-to-b from-[#fbfcfe] via-[#f6f9fd] to-[#eef4fa] border-y border-slate-200/80"
+        className="pin-stage flex flex-col items-center pt-3 sm:pt-4 overflow-hidden select-none bg-blush border-y border-[#841347]/10"
       >
         
         {/* Soft Ambient Light Theme Orbs & Contours */}
-        <div className="absolute top-1/4 -left-28 w-96 h-96 text-blue-100/50 glow pointer-events-none" />
-        <div className="absolute bottom-1/4 -right-28 w-96 h-96 text-rose-100/40 glow pointer-events-none" />
+        <div className="absolute top-1/4 -left-28 w-96 h-96 text-white/60 glow pointer-events-none" />
+        <div className="absolute bottom-1/4 -right-28 w-96 h-96 text-white/50 glow pointer-events-none" />
         <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_50%_45%,rgba(2,132,199,0.06)_0%,transparent_65%)]" />
 
         {/* Polished Glass/Marble Floor Reflection Fade (Light Theme) */}
-        <div className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-slate-100/90 via-slate-50/50 to-transparent pointer-events-none z-20 border-b border-slate-200/60" />
+        <div className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-blush via-blush/50 to-transparent pointer-events-none z-20 " />
 
         <ServicesHeader onNavigate={onNavigate} />
 
@@ -378,16 +380,9 @@ function PinnedHelix({ onNavigate }) {
         <FitBox>
         <div
           className="relative w-full max-w-6xl mx-auto h-[430px] sm:h-[510px] flex items-center justify-center"
-          style={{
-            perspective: phone ? '850px' : '1150px',
-            transformStyle: 'preserve-3d',
-          }}
         >
           {/* Virtual Center Pivot where cards wind around */}
-          <div
-            className="relative w-0 h-0 flex items-center justify-center"
-            style={{ transformStyle: 'preserve-3d' }}
-          >
+          <div className="relative w-0 h-0 flex items-center justify-center">
             {PATIENT_SERVICES.map((service, index) => {
               const isFront = activeIndex === index;
 
@@ -416,8 +411,7 @@ function PinnedHelix({ onNavigate }) {
                   }}
                   className={cn(
                     'absolute top-0 left-0 rounded-3xl p-6 sm:p-7 flex flex-col justify-between border-2 border-slate-200/90 bg-white text-slate-800',
-                    'transition-[box-shadow,border-color] duration-300',
-                    !isFront && 'sm:blur-[2px]'
+                    'transition-[box-shadow,border-color] duration-300'
                   )}
                 >
                   <ServiceCardContent service={service} isFront={isFront} onNavigate={onNavigate} />

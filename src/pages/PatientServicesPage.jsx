@@ -112,13 +112,13 @@ export default function PatientServicesPage() {
   ];
 
   return (
-    <div className="bg-[#fbfcfe] min-h-screen text-slate-800 selection:bg-blue-100 selection:text-blue-900 overflow-x-hidden">
+    <div className="bg-blush min-h-screen text-slate-800 selection:bg-blue-100 selection:text-blue-900 overflow-x-clip">
       
       {/* -------------------------------------------------------------
           Header Banner with ScrollReveal
           ------------------------------------------------------------- */}
-      <section className="relative pt-32 sm:pt-40 pb-20 sm:pb-28 bg-gradient-to-b from-white via-slate-50/60 to-white border-b border-slate-200/80 overflow-hidden">
-        <div className="absolute top-0 right-1/4 w-96 h-96 text-blue-100/35 glow pointer-events-none"></div>
+      <section className="relative pt-32 sm:pt-40 pb-20 sm:pb-28 bg-blush border-b border-[#841347]/10 overflow-hidden">
+        <div className="absolute top-0 right-1/4 w-96 h-96 text-white/60 glow pointer-events-none"></div>
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-10 max-w-3xl">
           <ScrollReveal direction="up" distance={24} duration={600}>
@@ -228,37 +228,37 @@ export default function PatientServicesPage() {
       {/* -------------------------------------------------------------
           Hospital Campus Timings Summary Block with ScrollReveal
           ------------------------------------------------------------- */}
-      <section className="py-20 sm:py-24 bg-gradient-to-r from-[#0b1626] via-[#10223b] to-[#16283d] text-white">
+      <section className="py-20 sm:py-24 bg-blush border-t border-[#841347]/10 text-slate-900">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <ScrollReveal direction="up" distance={24} duration={700}>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-8 text-center sm:text-left">
-              <div className="p-6 rounded-2xl bg-white/5 border border-white/10">
-                <span className="text-hospital-cyan text-xs font-bold uppercase tracking-wider block mb-2">
+              <div className="p-6 rounded-2xl bg-white border border-[#841347]/10 shadow-sm">
+                <span className="text-[#841347] text-xs font-bold uppercase tracking-wider block mb-2">
                   Outpatient Department
                 </span>
                 <h3 className="text-2xl font-black mb-2">Mon – Sat Daily</h3>
-                <p className="text-slate-300 text-sm">
+                <p className="text-slate-600 text-sm">
                   Morning Clinics: 10:00 AM – 2:00 PM<br />
                   Evening Clinics: 5:00 PM – 8:00 PM
                 </p>
               </div>
 
-              <div className="p-6 rounded-2xl bg-white/5 border border-white/10">
-                <span className="text-rose-400 text-xs font-bold uppercase tracking-wider block mb-2">
+              <div className="p-6 rounded-2xl bg-white border border-[#841347]/10 shadow-sm">
+                <span className="text-rose-700 text-xs font-bold uppercase tracking-wider block mb-2">
                   Emergency &amp; Labor Suites
                 </span>
                 <h3 className="text-2xl font-black mb-2">24/7 Every Day</h3>
-                <p className="text-slate-300 text-sm">
+                <p className="text-slate-600 text-sm">
                   Immediate emergency obstetric triage &amp; 108 ambulance transport readiness round-the-clock.
                 </p>
               </div>
 
-              <div className="p-6 rounded-2xl bg-white/5 border border-white/10">
-                <span className="text-amber-400 text-xs font-bold uppercase tracking-wider block mb-2">
+              <div className="p-6 rounded-2xl bg-white border border-[#841347]/10 shadow-sm">
+                <span className="text-amber-700 text-xs font-bold uppercase tracking-wider block mb-2">
                   Level-III NICU Care
                 </span>
                 <h3 className="text-2xl font-black mb-2">Continuous 24/7</h3>
-                <p className="text-slate-300 text-sm">
+                <p className="text-slate-600 text-sm">
                   Fellowship neonatologist and neonatal critical care nurses on-duty at all hours.
                 </p>
               </div>

@@ -47,23 +47,23 @@ export default function HomePage({ onSelectService, onAppointmentSuccess }) {
   const [selectedArticle, setSelectedArticle] = useState(null);
 
   return (
-    <div className="bg-[#fbfcfe] text-slate-800 selection:bg-blue-100 selection:text-blue-900 overflow-x-clip">
+    <div className="bg-blush text-slate-800 selection:bg-blue-100 selection:text-blue-900 overflow-x-clip">
       
       {/* -------------------------------------------------------------
-          1. HERO SECTION (STRICTLY PRESERVED 100%)
-          Contains "Empowering Care" single-line headline with animation,
-          and the scroll-driven walk of a mother from week 4 to week 40.
+          1. HERO SECTION
+          The headline stays put while, beside it, scrolling carries a mother
+          through her pregnancy until she holds her newborn.
           ------------------------------------------------------------- */}
       <Hero />
 
       {/* -------------------------------------------------------------
           2. HOW CAN WE CARE FOR YOU TODAY? (SCROLL ANIMATIONS + LUXURY CARDS)
           ------------------------------------------------------------- */}
-      <section className="pt-20 pb-12 relative overflow-x-clip bg-gradient-to-b from-white via-slate-50/60 to-white border-y border-slate-200/60">
+      <section className="pt-20 pb-12 relative overflow-x-clip bg-blush border-y border-[#841347]/10">
         
         {/* Subtle Ambient Background Lighting */}
-        <div className="absolute top-1/2 -left-32 w-96 h-96 text-blue-100/40 glow pointer-events-none"></div>
-        <div className="absolute top-1/3 -right-32 w-96 h-96 text-rose-100/30 glow pointer-events-none"></div>
+        <div className="absolute top-1/2 -left-32 w-96 h-96 text-white/60 glow pointer-events-none"></div>
+        <div className="absolute top-1/3 -right-32 w-96 h-96 text-white/50 glow pointer-events-none"></div>
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           
@@ -91,14 +91,14 @@ export default function HomePage({ onSelectService, onAppointmentSuccess }) {
       {/* -------------------------------------------------------------
           3. OUR CENTRES OF EXCELLENCE (FRAMER STACK REVEAL SCROLL)
           ------------------------------------------------------------- */}
-      <section className="py-12 sm:py-16 relative overflow-x-clip bg-gradient-to-b from-white via-slate-50/50 to-white">
+      <section className="py-12 sm:py-16 relative overflow-x-clip bg-blush">
         <CentresStackReveal onNavigate={navigate} />
       </section>
 
       {/* -------------------------------------------------------------
           4. WHY CHOOSE ABC? (FRAMER FOCUS GALLERY ANIMATION)
           ------------------------------------------------------------- */}
-      <section className="relative overflow-x-clip bg-gradient-to-b from-slate-50/80 via-white to-slate-50/80 border-y border-slate-200/70">
+      <section className="relative overflow-x-clip bg-blush border-y border-[#841347]/10">
         <FocusGallery onNavigate={navigate} />
       </section>
 
@@ -130,7 +130,7 @@ export default function HomePage({ onSelectService, onAppointmentSuccess }) {
       {/* -------------------------------------------------------------
           10. VISIT US (SCROLL ANIMATION + CAMPUS BLOCK + PINPOINT MAP)
           ------------------------------------------------------------- */}
-      <section id="visit-us-section" className="py-16 sm:py-24 bg-white border-t border-slate-100">
+      <section id="visit-us-section" className="py-16 sm:py-24 bg-blush border-t border-[#841347]/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           
           <ScrollReveal direction="up" distance={18} duration={420}>
@@ -219,7 +219,7 @@ export default function HomePage({ onSelectService, onAppointmentSuccess }) {
       {/* Article Detail Modal */}
       {selectedArticle && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70">
-          <div className="bg-white rounded-3xl max-w-lg w-full max-h-full overflow-y-auto p-6 sm:p-8 shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 duration-200">
+          <div data-lenis-prevent className="bg-white rounded-3xl max-w-lg w-full max-h-full overflow-y-auto p-6 sm:p-8 shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 duration-200">
             <span className="inline-block px-3 py-1 rounded-full text-xs font-black bg-blue-50 text-hospital-azure mb-3 uppercase tracking-wider">
               {selectedArticle.tag}
             </span>

@@ -4,7 +4,7 @@ import { packages } from '../data/hospitalData';
 
 export default function PackagesSection() {
   return (
-    <section id="packages" className="relative py-20 sm:py-28 bg-[#f8fafc] border-t border-slate-200/80">
+    <section id="packages" className="relative py-20 sm:py-28 bg-blush border-t border-[#841347]/10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Section Header */}

@@ -96,9 +96,7 @@ export const CARE_PATHWAYS = [
   },
 ];
 
-function easeOutCubic(x) {
-  return 1 - Math.pow(1 - x, 3);
-}
+const easeOut = (x) => 1 - (1 - x) ** 2;
 
 export default function StackedCareCards({ onNavigate }) {
   return useShortScreen() ? <CareCardList onNavigate={onNavigate} /> : <PinnedCareCards onNavigate={onNavigate} />;
@@ -123,48 +121,23 @@ function CareCardList({ onNavigate }) {
 function PinnedCareCards({ onNavigate }) {
   const trackRef = useRef(null);
   const stageRef = useRef(null);
-  const card0Ref = useRef(null);
-  const card1Ref = useRef(null);
-  const card2Ref = useRef(null);
-
-  // Dedicated inner content refs to fade out when covered (ABSOLUTELY ZERO TEXT BLEED)
-  const content0Ref = useRef(null);
-  const content1Ref = useRef(null);
-  const content2Ref = useRef(null);
-
+  const cardRefs = useRef([]);
   const [activeTab, setActiveTab] = useState(0);
 
-  // Card 0 rests in place; cards 1 and 2 glide up over it in turn
+  // Each card rises from below the screen and lands squarely on the last, which settles back behind it.
+  // The cards are opaque, so nothing needs to fade or hide on the way.
   usePinProgress(trackRef, stageRef, (p) => {
-    setActiveTab(p < 0.35 ? 0 : p < 0.72 ? 1 : 2);
-    const tilt = window.innerWidth < 640 ? 0.25 : 1;
-    const t1 = clamp((p - 0.18) / 0.3, 0, 1);
-    const t2 = clamp((p - 0.54) / 0.3, 0, 1);
-
-    const place = (ref, y, rotation, scale, visible = true) => {
-      ref.current.style.visibility = visible ? 'visible' : 'hidden';
-      ref.current.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0) rotate(${(rotation * tilt).toFixed(2)}deg) scale(${scale.toFixed(4)})`;
-    };
-    const e1 = easeOutCubic(t1);
-    const e2 = easeOutCubic(t2);
-    place(card0Ref, -t1 * 12 - t2 * 8, -5, 1 - t1 * 0.04 - t2 * 0.04);
-    place(card1Ref, (1 - e1) * 560 - t2 * 8, 11 - e1 * 6.5, 1 - t2 * 0.04, p >= 0.18);
-    place(card2Ref, (1 - e2) * 560, -9 + e2 * 7.5, 1, p >= 0.54);
-
-    // A covered card hides its text, so nothing shows through at the edges
-    const fade = (ref, t) => {
-      const opacity = clamp(1 - t * 2, 0, 1);
-      ref.current.style.opacity = opacity.toFixed(3);
-      ref.current.style.visibility = opacity <= 0.02 ? 'hidden' : '';
-    };
-    fade(content0Ref, t1);
-    fade(content1Ref, t2);
+    setActiveTab(p < 0.3 ? 0 : p < 0.72 ? 1 : 2);
+    const enter = [1, easeOut(clamp((p - 0.1) / 0.34, 0, 1)), easeOut(clamp((p - 0.54) / 0.34, 0, 1))];
+    const below = window.innerHeight;
+    cardRefs.current.forEach((card, i) => {
+      const covered = enter.slice(i + 1).reduce((sum, e) => sum + e, 0);
+      const y = (1 - enter[i]) * below - covered * 16;
+      card.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0) scale(${(1 - covered * 0.045).toFixed(4)})`;
+    });
   });
 
   const jumpToCard = (index) => scrollToPin(trackRef.current, stageRef.current, [0.05, 0.5, 0.95][index]);
-
-  const cardRefList = [card0Ref, card1Ref, card2Ref];
-  const contentRefList = [content0Ref, content1Ref, content2Ref];
 
   return (
     <div
@@ -176,7 +149,7 @@ function PinnedCareCards({ onNavigate }) {
       {/* Pinned Viewport Stage */}
       <div
         ref={stageRef}
-        className="pin-stage flex flex-col items-center pt-2 sm:pt-4 select-none"
+        className="pin-stage overflow-hidden flex flex-col items-center pt-2 sm:pt-4 select-none"
       >
         
         {/* Top Controls: Interactive Pathway Tabs ONLY */}
@@ -220,12 +193,12 @@ function PinnedCareCards({ onNavigate }) {
             return (
               <div
                 key={pathway.id}
-                ref={cardRefList[index]}
+                ref={(el) => (cardRefs.current[index] = el)}
                 onClick={() => onNavigate?.('/centres')}
                 style={{
                   zIndex,
                   willChange: 'transform',
-                  transformOrigin: 'center center',
+                  transformOrigin: 'top center',
                   transition: 'box-shadow 0.3s ease',
                   backgroundColor: '#ffffff',
                   isolation: 'isolate',
@@ -248,7 +221,7 @@ function PinnedCareCards({ onNavigate }) {
                   )}
                 />
 
-                <CareCardContent pathway={pathway} contentRef={contentRefList[index]} />
+                <CareCardContent pathway={pathway} />
               </div>
             );
           })}
@@ -261,7 +234,7 @@ function PinnedCareCards({ onNavigate }) {
   );
 }
 
-function CareCardContent({ pathway, contentRef }) {
+function CareCardContent({ pathway }) {
   const Icon = pathway.icon;
   const { theme } = pathway;
 
@@ -274,7 +247,6 @@ function CareCardContent({ pathway, contentRef }) {
 
                 {/* Card Content Layout - Faded & Hidden when covered to guarantee ZERO TEXT OVERLAP */}
                 <div
-                  ref={contentRef}
                   className="relative z-10 h-full flex flex-col justify-between"
                 >
                   

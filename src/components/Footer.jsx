@@ -19,7 +19,7 @@ export default function Footer() {
   };
 
   return (
-    <footer className="bg-white py-8 sm:py-12 md:py-14 px-3 sm:px-6 lg:px-8 overflow-hidden select-none border-t border-slate-100">
+    <footer className="bg-blush py-8 sm:py-12 md:py-14 px-3 sm:px-6 lg:px-8 overflow-hidden select-none border-t border-[#841347]/10">
       <div className="max-w-[1360px] mx-auto">
         
         {/* =================================================================

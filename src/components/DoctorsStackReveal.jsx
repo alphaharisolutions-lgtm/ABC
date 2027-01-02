@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { clamp } from '@/lib/pin';
+import { ScrollTrigger } from '@/lib/smoothScroll';
 
 export const DOCTORS = [
   {
@@ -117,55 +118,50 @@ export const DOCTORS = [
 ];
 
 export default function DoctorsStackReveal({ onNavigate }) {
+  const slotRefs = useRef([]);
   const cardRefs = useRef([]);
 
-  // Cards dock under the header one on top of the other, flattening out as they arrive
+  // Each card docks under the header on top of the last, which settles back a little.
+  // The sticky slot is measured and the card inside it is moved: measuring the moving card itself feeds
+  // its own transform back into the next frame, which makes the stack shake.
   useEffect(() => {
+    const slots = slotRefs.current;
     const cards = cardRefs.current;
-    let raf = 0;
     let tops = [];
 
     const update = () => {
-      raf = 0;
-      if (cards[0].parentElement.getBoundingClientRect().top > window.innerHeight) return;
-      const progress = cards.map((card, i) => clamp(1 - (card.getBoundingClientRect().top - tops[i]) / 350, 0, 1));
+      const arrived = slots.map((slot, i) => clamp(1 - (slot.getBoundingClientRect().top - tops[i]) / 420, 0, 1));
       cards.forEach((card, i) => {
-        const scale = 0.96 + progress[i] * 0.04 - (progress[i + 1] ?? 0) * 0.04;
-        card.style.transform = `perspective(1200px) rotateX(${((1 - progress[i]) * 10).toFixed(2)}deg) scale(${scale.toFixed(4)})`;
+        card.style.transform = `scale(${(1 - (arrived[i + 1] ?? 0) * 0.045).toFixed(4)})`;
       });
-    };
-    const schedule = () => {
-      if (!raf) raf = requestAnimationFrame(update);
     };
     const measure = () => {
       const phone = window.innerWidth < 768;
       // A card taller than the screen docks higher, so its last lines are seen before the next one covers it
-      tops = cards.map((card, i) =>
-        Math.min(phone ? 76 + i * 14 : 96 + i * 32, window.innerHeight - card.offsetHeight - 16)
+      tops = slots.map((slot, i) =>
+        Math.min(phone ? 76 + i * 14 : 96 + i * 32, window.innerHeight - slot.offsetHeight - 16)
       );
-      cards.forEach((card, i) => (card.style.top = `${tops[i]}px`));
-      schedule();
+      slots.forEach((slot, i) => (slot.style.top = `${tops[i]}px`));
+      update();
     };
 
     measure();
-    const observer = new ResizeObserver(measure);
-    cards.forEach((card) => observer.observe(card));
-    window.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', measure);
-    return () => {
-      cancelAnimationFrame(raf);
-      observer.disconnect();
-      window.removeEventListener('scroll', schedule);
-      window.removeEventListener('resize', measure);
-    };
+    const trigger = ScrollTrigger.create({
+      trigger: slots[0].parentElement,
+      start: 'top bottom',
+      end: 'bottom top',
+      onUpdate: update,
+      onRefresh: measure,
+    });
+    return () => trigger.kill();
   }, []);
 
   return (
-    <section className="py-14 sm:py-24 relative overflow-x-clip bg-gradient-to-b from-white via-slate-50/50 to-white border-b border-slate-200/70">
+    <section className="py-14 sm:py-24 relative overflow-x-clip bg-blush border-b border-[#841347]/10">
       
       {/* Subtle Ambient Background Lighting */}
-      <div className="absolute top-1/4 -left-32 w-96 h-96 text-blue-100/30 glow pointer-events-none" />
-      <div className="absolute bottom-1/4 -right-32 w-96 h-96 text-rose-100/25 glow pointer-events-none" />
+      <div className="absolute top-1/4 -left-32 w-96 h-96 text-white/60 glow pointer-events-none" />
+      <div className="absolute bottom-1/4 -right-32 w-96 h-96 text-white/50 glow pointer-events-none" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         
@@ -199,24 +195,26 @@ export default function DoctorsStackReveal({ onNavigate }) {
             ============================================================= */}
         <div
           className="max-w-5xl mx-auto relative flex flex-col items-center pb-20 sm:pb-28"
-          style={{ perspective: '1200px' }}
         >
           {DOCTORS.map((doc, index) => {
             const { theme } = doc;
             return (
               <div
                 key={doc.id}
+                ref={(el) => (slotRefs.current[index] = el)}
+                style={{ zIndex: 10 + index * 10 }}
+                className={cn('sticky w-full', index < DOCTORS.length - 1 && 'mb-10 md:mb-[72px]')}
+              >
+              <div
                 ref={(el) => (cardRefs.current[index] = el)}
                 style={{
-                  zIndex: 10 + index * 10,
                   transformOrigin: 'top center',
                   willChange: 'transform',
                 }}
                 className={cn(
-                  'sticky w-full rounded-[24px] sm:rounded-[36px] p-4 sm:p-8 md:p-10 cursor-pointer group',
+                  'relative w-full rounded-[24px] sm:rounded-[36px] p-4 sm:p-8 md:p-10 cursor-pointer group',
                   'border shadow-[0_24px_60px_-15px_rgba(15,23,42,0.12),0_4px_16px_-4px_rgba(15,23,42,0.04)]',
                   'transition-colors duration-300 overflow-hidden',
-                  index < DOCTORS.length - 1 && 'mb-10 md:mb-[72px]',
                   theme.cardBg,
                   theme.cardBorder
                 )}
@@ -344,6 +342,7 @@ export default function DoctorsStackReveal({ onNavigate }) {
 
                 </div>
 
+              </div>
               </div>
             );
           })}

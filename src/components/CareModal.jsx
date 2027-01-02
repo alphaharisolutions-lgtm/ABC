@@ -10,6 +10,7 @@ export default function CareModal({ service, onClose, onBookAppointment }) {
       onClick={onClose}
     >
       <div
+        data-lenis-prevent
         className="relative w-full max-w-2xl bg-white rounded-3xl max-h-full p-6 sm:p-10 shadow-2xl overflow-y-auto transition-all transform animate-in fade-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >

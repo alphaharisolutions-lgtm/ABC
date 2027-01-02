@@ -98,13 +98,13 @@ export default function PackagesPage() {
   ];
 
   return (
-    <div className="bg-[#fbfcfe] min-h-screen text-slate-800 selection:bg-blue-100 selection:text-blue-900 overflow-x-hidden">
+    <div className="bg-blush min-h-screen text-slate-800 selection:bg-blue-100 selection:text-blue-900 overflow-x-clip">
       
       {/* -------------------------------------------------------------
           Header Banner with ScrollReveal
           ------------------------------------------------------------- */}
-      <section className="relative pt-32 sm:pt-40 pb-20 sm:pb-28 bg-gradient-to-b from-white via-slate-50/60 to-white border-b border-slate-200/80 overflow-hidden">
-        <div className="absolute top-0 left-1/4 w-96 h-96 text-rose-100/35 glow pointer-events-none"></div>
+      <section className="relative pt-32 sm:pt-40 pb-20 sm:pb-28 bg-blush border-b border-[#841347]/10 overflow-hidden">
+        <div className="absolute top-0 left-1/4 w-96 h-96 text-white/50 glow pointer-events-none"></div>
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-10 max-w-3xl">
           <ScrollReveal direction="up" distance={24} duration={600}>
@@ -218,7 +218,7 @@ export default function PackagesPage() {
       {/* -------------------------------------------------------------
           Cashless Insurance & TPA Guarantee Banner
           ------------------------------------------------------------- */}
-      <section className="py-16 sm:py-20 bg-slate-50 border-y border-slate-200/80">
+      <section className="py-16 sm:py-20 bg-blush border-y border-[#841347]/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <ScrollReveal direction="up" distance={24} duration={600}>
             <div className="card-luxury rounded-3xl p-8 sm:p-12 border border-slate-200/80 flex flex-col md:flex-row items-center justify-between gap-8">

@@ -203,7 +203,7 @@ function LibraryHeader({ children }) {
 
 function LibraryList({ onReadArticle }) {
   return (
-    <section id="health-library-section" className="py-12 bg-gradient-to-b from-[#fdfefe] to-[#f0f4f9] border-y border-slate-200/80">
+    <section id="health-library-section" className="py-12 bg-blush border-y border-[#841347]/10">
       <LibraryHeader />
       <div className="mt-6 px-4 grid grid-cols-2 gap-4">
         {HEALTH_ARTICLES.map((article) => (
@@ -270,7 +270,7 @@ function PinnedLibrary({ onReadArticle }) {
       m.last = performance.now();
       m.raf = requestAnimationFrame(tick);
     }
-  });
+  }, 0);
 
   useEffect(() => {
     placeRef.current(motion.current.current);
@@ -295,11 +295,11 @@ function PinnedLibrary({ onReadArticle }) {
       {/* Pinned Sticky Stage under Navigation */}
       <div
         ref={stageRef}
-        className="pin-stage flex flex-col gap-4 sm:gap-6 pt-3 sm:pt-5 overflow-hidden select-none bg-gradient-to-b from-[#fdfefe] via-[#f8fafd] to-[#f0f4f9] border-y border-slate-200/80"
+        className="pin-stage flex flex-col gap-4 sm:gap-6 pt-3 sm:pt-5 overflow-hidden select-none bg-blush border-y border-[#841347]/10"
       >
         {/* Ambient Depth Accents */}
-        <div className="absolute top-1/4 -left-36 w-96 h-96 text-blue-100/40 glow pointer-events-none" />
-        <div className="absolute bottom-1/4 -right-36 w-96 h-96 text-rose-100/35 glow pointer-events-none" />
+        <div className="absolute top-1/4 -left-36 w-96 h-96 text-white/60 glow pointer-events-none" />
+        <div className="absolute bottom-1/4 -right-36 w-96 h-96 text-white/50 glow pointer-events-none" />
 
         <LibraryHeader>
               <button

@@ -3,7 +3,7 @@ import { doctors } from '../data/hospitalData';
 
 export default function Specialists() {
   return (
-    <section id="specialists" className="relative py-20 sm:py-28 bg-white">
+    <section id="specialists" className="relative py-20 sm:py-28 bg-blush">
       {/* Anchor target for Doctors nav link */}
       <span id="doctors" className="absolute -top-20"></span>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

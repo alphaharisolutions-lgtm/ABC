@@ -3,7 +3,7 @@ import { Heart, Activity, Star } from 'lucide-react';
 
 export default function OurStory() {
   return (
-    <section id="our-story" className="relative py-20 sm:py-28 bg-hospital-subtle">
+    <section id="our-story" className="relative py-20 sm:py-28 bg-blush">
       {/* Anchor target for About nav link */}
       <span id="about" className="absolute -top-20"></span>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

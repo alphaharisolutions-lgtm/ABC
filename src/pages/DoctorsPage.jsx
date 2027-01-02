@@ -86,13 +86,13 @@ export default function DoctorsPage() {
   ];
 
   return (
-    <div className="bg-[#fbfcfe] min-h-screen text-slate-800 selection:bg-blue-100 selection:text-blue-900 overflow-x-hidden">
+    <div className="bg-blush min-h-screen text-slate-800 selection:bg-blue-100 selection:text-blue-900 overflow-x-clip">
       
       {/* -------------------------------------------------------------
           Header Banner with ScrollReveal
           ------------------------------------------------------------- */}
-      <section className="relative pt-32 sm:pt-40 pb-20 sm:pb-28 bg-gradient-to-b from-white via-slate-50/60 to-white border-b border-slate-200/80 overflow-hidden">
-        <div className="absolute top-0 right-1/4 w-96 h-96 text-blue-100/35 glow pointer-events-none"></div>
+      <section className="relative pt-32 sm:pt-40 pb-20 sm:pb-28 bg-blush border-b border-[#841347]/10 overflow-hidden">
+        <div className="absolute top-0 right-1/4 w-96 h-96 text-white/60 glow pointer-events-none"></div>
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-10 max-w-3xl">
           <ScrollReveal direction="up" distance={24} duration={600}>
@@ -236,10 +236,10 @@ export default function DoctorsPage() {
       {/* -------------------------------------------------------------
           Emergency Consultation Banner with ScrollReveal
           ------------------------------------------------------------- */}
-      <section className="py-20 sm:py-24 bg-gradient-to-r from-[#0b1626] via-[#10223b] to-[#16283d] text-white">
+      <section className="py-20 sm:py-24 bg-blush border-t border-[#841347]/10 text-slate-900">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           <ScrollReveal direction="up" distance={24} duration={700}>
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-rose-500/20 text-rose-300 text-xs font-bold uppercase tracking-widest mb-4 border border-rose-500/30">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white text-rose-700 text-xs font-bold uppercase tracking-widest mb-4 border border-rose-500/30">
               <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
               24/7 Consultant Emergency Duty
             </div>
@@ -248,15 +248,15 @@ export default function DoctorsPage() {
               Need immediate medical advice or emergency care?
             </h2>
             
-            <p className="text-slate-300 text-base sm:text-lg mb-8 max-w-2xl mx-auto leading-relaxed">
+            <p className="text-slate-600 text-base sm:text-lg mb-8 max-w-2xl mx-auto leading-relaxed">
               Our emergency obstetricians and neonatal critical care specialists are on-duty 24/7 at Bonakal Road, Khammam.
             </p>
 
             <a
               href="tel:+917075800414"
-              className="inline-flex items-center gap-3 px-8 py-4 rounded-full font-black text-sm text-slate-900 bg-white hover:bg-slate-100 shadow-xl hover:shadow-2xl transition-all cursor-pointer"
+              className="inline-flex items-center gap-3 px-8 py-4 rounded-full font-black text-sm text-white bg-[#841347] hover:bg-[#6d0f3a] shadow-xl hover:shadow-2xl transition-all cursor-pointer"
             >
-              <PhoneCall className="w-4 h-4 text-hospital-azure" />
+              <PhoneCall className="w-4 h-4 text-white" />
               <span>Call Emergency Desk: +91 70758 00414</span>
             </a>
           </ScrollReveal>

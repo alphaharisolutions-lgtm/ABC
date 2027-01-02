@@ -21,7 +21,7 @@ export default function PatientStories() {
   };
 
   return (
-    <section id="patient-stories" className="relative py-20 sm:py-24 bg-slate-100">
+    <section id="patient-stories" className="relative py-20 sm:py-24 bg-blush">
       {/* Anchor target for Patient Services nav link */}
       <span id="patient-services" className="absolute -top-20"></span>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

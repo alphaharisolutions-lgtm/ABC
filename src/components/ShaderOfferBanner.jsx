@@ -303,7 +303,7 @@ export default function ShaderOfferBanner() {
   const { navigate } = useNavigation();
 
   return (
-    <section className="py-6 sm:py-10 lg:py-12 px-4 sm:px-6 lg:px-8 bg-white relative overflow-hidden select-none">
+    <section className="py-6 sm:py-10 lg:py-12 px-4 sm:px-6 lg:px-8 bg-blush relative overflow-hidden select-none">
       
       <div className="max-w-[1174px] mx-auto">
         

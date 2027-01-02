@@ -222,7 +222,7 @@ function ReviewsHeader() {
 
 function ReviewRow({ testimonials = PATIENT_TESTIMONIALS }) {
   return (
-    <section id="patient-testimonials-section" className="py-12 border-y border-slate-200/70">
+    <section id="patient-testimonials-section" className="py-12 border-y border-[#841347]/10">
       <ReviewsHeader />
       <div className="mt-6 px-4 flex gap-4 overflow-x-auto snap-x scroll-px-4 pb-4">
         {testimonials.map((item) => (
@@ -273,11 +273,11 @@ function PinnedReviews({ testimonials = PATIENT_TESTIMONIALS }) {
       {/* Pinned Sticky Stage under Navigation */}
       <div
         ref={stageRef}
-        className="pin-stage flex flex-col items-center gap-2 sm:gap-4 pt-4 sm:pt-8 overflow-hidden select-none bg-gradient-to-b from-slate-50/80 via-white to-slate-50/80 border-y border-slate-200/70"
+        className="pin-stage flex flex-col items-center gap-2 sm:gap-4 pt-4 sm:pt-8 overflow-hidden select-none bg-blush border-y border-[#841347]/10"
       >
         {/* Soft Ambient Depth Accents */}
-        <div className="absolute top-1/4 -left-32 w-80 h-80 text-blue-100/35 glow pointer-events-none" />
-        <div className="absolute bottom-1/4 -right-32 w-80 h-80 text-rose-100/25 glow pointer-events-none" />
+        <div className="absolute top-1/4 -left-32 w-80 h-80 text-white/60 glow pointer-events-none" />
+        <div className="absolute bottom-1/4 -right-32 w-80 h-80 text-white/50 glow pointer-events-none" />
 
         {/* -----------------------------------------------------------------
             1. SECTION HEADER (Pinned at the top of the stage)
@@ -329,12 +329,12 @@ function PinnedReviews({ testimonials = PATIENT_TESTIMONIALS }) {
               } else if (stackOffset === 1) {
                 // 1st card behind front
                 transformStyle = 'translate3d(0, 15px, 0) scale(0.95) rotate(0deg)';
-                opacityStyle = 0.78;
+                opacityStyle = 1;
                 zIndex = 20;
               } else if (stackOffset === 2) {
                 // 2nd card behind front
                 transformStyle = 'translate3d(0, 30px, 0) scale(0.90) rotate(0deg)';
-                opacityStyle = 0.50;
+                opacityStyle = 1;
                 zIndex = 10;
               } else {
                 // Deeper waiting in stack
@@ -357,7 +357,7 @@ function PinnedReviews({ testimonials = PATIENT_TESTIMONIALS }) {
                   }}
                   className={cn(
                     'absolute top-0 left-0 w-full h-full rounded-[26px] p-5 sm:p-6 md:p-7 flex flex-col justify-between select-none overflow-hidden will-change-transform',
-                    isCurrent ? 'cursor-pointer hover:-translate-y-0.5' : ''
+                    isCurrent ? 'cursor-pointer' : ''
                   )}
                   title={isCurrent ? 'Click or scroll to shuffle to next review' : undefined}
                 >
